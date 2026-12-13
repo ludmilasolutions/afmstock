@@ -1,5 +1,6 @@
 import React from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { IS_EMULATOR } from '@/services/firebase/config';
 import { Package, LogOut, User } from 'lucide-react';
 
 interface HeaderProps {
@@ -16,6 +17,11 @@ export const Header: React.FC<HeaderProps> = ({ title }) => {
           <Package className="w-4 h-4" />
         </div>
         <h1 className="text-lg md:text-xl font-bold text-slate-900 tracking-tight">{title}</h1>
+        {IS_EMULATOR && (
+          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-300">
+            Emulador Local
+          </span>
+        )}
       </div>
 
       <div className="flex items-center gap-3">

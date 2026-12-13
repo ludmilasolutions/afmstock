@@ -21,8 +21,10 @@ const app: FirebaseApp = getApps().length ? getApp() : initializeApp(firebaseCon
 const auth: Auth = getAuth(app);
 const db: Firestore = getFirestore(app);
 
+const IS_EMULATOR = import.meta.env.VITE_USE_FIREBASE_EMULATOR === 'true';
+
 // Conexión opcional a emulador solo si se activa por env
-if (import.meta.env.VITE_USE_FIREBASE_EMULATOR === 'true') {
+if (IS_EMULATOR) {
   try {
     connectAuthEmulator(auth, 'http://127.0.0.1:9099');
     connectFirestoreEmulator(db, '127.0.0.1', 8080);
@@ -32,5 +34,5 @@ if (import.meta.env.VITE_USE_FIREBASE_EMULATOR === 'true') {
   }
 }
 
-export { app, auth, db };
+export { app, auth, db, IS_EMULATOR };
 

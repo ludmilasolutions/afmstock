@@ -23,3 +23,8 @@ vite.config.d.ts
 # OS
 .DS_Store
 Thumbs.db
+
+# Respaldos locales (jamás versionar)
+backups/
+*.backup.json
+serviceAccountKey*.json
