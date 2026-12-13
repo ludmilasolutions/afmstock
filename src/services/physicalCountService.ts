@@ -13,6 +13,7 @@ import {
 import { db } from './firebase/config';
 import type { ConteoFisico, CountItem, CountScope } from '../types/operations';
 import { INVENTORY_SCHEMA_VERSION, generateOperationId } from './inventoryTransactionService';
+import { DATA_BACKEND, getSupabaseClient } from './supabase/client';
 
 function formatCountCode(seq: number): string {
   return `CF-${String(seq).padStart(6, '0')}`;
@@ -52,6 +53,19 @@ export async function createCountSession(
   if (!params.items.length) {
     throw new Error('Seleccioná al menos un producto para iniciar el conteo.');
   }
+  if (DATA_BACKEND === 'supabase') {
+    const { data, error } = await getSupabaseClient().rpc('rpc_create_count_session', {
+      p_operation_id: crypto.randomUUID(),
+      p_alcance: params.alcance,
+      p_filtro_valor: params.filtroValor || '',
+      p_modo_ciego: params.modoCiego,
+      p_items: params.items,
+      p_observaciones: params.observaciones?.trim() || '',
+    });
+    if (error) throw new Error(error.message || 'No se pudo crear el conteo.');
+    if (!data?.id || !data?.codigo) throw new Error('La respuesta del conteo no fue válida.');
+    return { id: data.id, codigo: data.codigo };
+  }
 
   const counterRef = doc(firestoreInstance, 'contadores', 'logistica');
   const countRef = doc(collection(firestoreInstance, 'conteos'));
@@ -90,6 +104,15 @@ export async function saveCountProgress(
   estado: 'en_curso' | 'finalizado' | 'cancelado' = 'en_curso',
   firestoreInstance: Firestore = db
 ): Promise<void> {
+  if (DATA_BACKEND === 'supabase') {
+    const { error } = await getSupabaseClient().rpc('rpc_save_count_progress', {
+      p_count_id: countId,
+      p_items: items,
+      p_estado: estado,
+    });
+    if (error) throw new Error(error.message || 'No se pudo guardar el avance del conteo.');
+    return;
+  }
   const payload: Record<string, any> = {
     items,
     estado,
@@ -121,6 +144,19 @@ export async function reconcileCountItem(
   }
 
   const opId = params.operationId?.trim() || generateOperationId('conc');
+  if (DATA_BACKEND === 'supabase') {
+    const supabaseOpId = params.operationId?.trim() || crypto.randomUUID();
+    const { data, error } = await getSupabaseClient().rpc('rpc_reconcile_count_item', {
+      p_operation_id: supabaseOpId,
+      p_count_id: params.countId,
+      p_producto_id: params.productoId,
+      p_cantidad_fisica: params.cantidadFisicaConfirmada,
+      p_motivo: params.motivo || '',
+      p_usuario: params.userEmail,
+    });
+    if (error) throw new Error(error.message || 'No se pudo conciliar el producto.');
+    return String(data || supabaseOpId);
+  }
   const countRef = doc(firestoreInstance, 'conteos', params.countId);
   const prodRef = doc(firestoreInstance, 'productos', params.productoId);
   const movRef = doc(firestoreInstance, 'movimientos', opId);

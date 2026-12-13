@@ -8,6 +8,7 @@ import {
 } from '@/services/draftsService';
 import { useAuth } from '@/context/AuthContext';
 import { DATA_BACKEND, getSupabaseClient } from '@/services/supabase/client';
+import { processSupabaseDraft } from '@/services/supabase/inventorySupabaseService';
 
 export function useBorradores() {
   const { user } = useAuth();
@@ -54,6 +55,15 @@ export function useBorradores() {
   const createDraft = useCallback(
     async (text: string) => {
       const email = user?.email || 'ferreteriacarnevale@gmail.com';
+      if (DATA_BACKEND === 'supabase') {
+        const id = crypto.randomUUID();
+        const texto = text.trim();
+        if (!texto) throw new Error('Escribí una nota antes de guardarla.');
+        const { error: err } = await getSupabaseClient().from('borradores').insert({ id, texto, procesado: false });
+        if (err) throw new Error('No se pudo guardar la nota rápida.');
+        setDrafts((current) => [{ id, texto, procesado: false, fecha: new Date().toISOString(), usuario: email }, ...current]);
+        return id;
+      }
       return await addDraft(text, email);
     },
     [user]
@@ -61,6 +71,12 @@ export function useBorradores() {
 
   const removeDraft = useCallback(
     async (id: string) => {
+      if (DATA_BACKEND === 'supabase') {
+        const { error: err } = await getSupabaseClient().from('borradores').delete().eq('id', id);
+        if (err) throw new Error('No se pudo eliminar la nota rápida.');
+        setDrafts((current) => current.filter((draft) => draft.id !== id));
+        return;
+      }
       return await deleteDraft(id);
     },
     []
@@ -76,6 +92,13 @@ export function useBorradores() {
       operationId?: string;
     }) => {
       const email = user?.email || 'ferreteriacarnevale@gmail.com';
+      if (DATA_BACKEND === 'supabase') {
+        const operationId = await processSupabaseDraft({ ...params, usuario: email });
+        setDrafts((current) => current.map((draft) => draft.id === params.draftId
+          ? { ...draft, procesado: true, operationId, movimientoId: operationId, fechaProcesado: new Date().toISOString() }
+          : draft));
+        return operationId;
+      }
       return await processDraftToStock({ ...params, userEmail: email });
     },
     [user]

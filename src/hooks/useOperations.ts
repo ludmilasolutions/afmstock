@@ -43,10 +43,35 @@ export function useOperations(params: {
           });
         }
       });
-      supabase.from('conteos').select('*').order('created_at', { ascending: false }).limit(50).then(({ data }) => {
-        if (data) setCounts(data as any);
+      const mapCount = (r: any): ConteoFisico => ({
+        id: r.id,
+        codigo: r.codigo,
+        alcance: r.alcance,
+        filtroValor: r.filtro_valor || '',
+        modoCiego: r.modo_ciego === true,
+        estado: r.estado,
+        items: Array.isArray(r.items) ? r.items : [],
+        observaciones: r.observaciones || '',
+        fechaInicioMs: Number(r.fecha_inicio_ms) || 0,
+        fechaCreacion: r.created_at,
+        fechaActualizacion: r.updated_at,
+        fechaFinalizacion: r.fecha_finalizacion,
       });
-      return;
+      supabase.from('conteos').select('*').order('created_at', { ascending: false }).limit(50).then(({ data }) => {
+        if (data) setCounts(data.map(mapCount));
+      });
+      const countChannel = supabase
+        .channel('afm-conteos-rt')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'conteos' }, (payload) => {
+          if (payload.eventType === 'DELETE' && payload.old?.id) {
+            setCounts((current) => current.filter((count) => count.id !== payload.old.id));
+          } else if (payload.new) {
+            const updated = mapCount(payload.new);
+            setCounts((current) => [updated, ...current.filter((count) => count.id !== updated.id)].slice(0, 50));
+          }
+        })
+        .subscribe();
+      return () => { supabase.removeChannel(countChannel); };
     }
     const u1 = subscribeDepositoConfig(setConfig);
     const u2 = subscribePhysicalCounts(setCounts);

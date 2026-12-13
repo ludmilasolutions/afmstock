@@ -1,0 +1,161 @@
+# AFM STOCK 4.0 - QA Progress
+
+Updated: 2026-12-13 (America/Buenos_Aires)
+Branch: main at f98f3af
+
+## Stage 1 - Production and Supabase connectivity
+- PASS (repository state): main and origin/main were confirmed synchronized at f98f3af before this continuation. Not repeated.
+- PENDING: HTTP production status and Supabase project connectivity.
+- Credentials are not recorded here.
+
+## Stage 2 - QA script safety review
+- PASS: inspected scripts/qa-playwright-prod.mjs. Navigates production login page, checks layout/errors/Firebase requests, writes screenshots outside Git. No login and no application writes.
+- BLOCKED pending explicit isolation: scripts/test-supabase-v4-live.mjs issues anonymous write/RPC attempts. Do not run against production without confirming no mutation risk.
+- BLOCKED: scripts/test-supabase-v4-acid.mjs inserts, updates, and deletes a test product in Supabase. This writes to production and is excluded by mission constraints.
+- PASS (read-only): scripts/qa-e2e-postgres-all-rpcs.mjs performs selects/counts and Auth user listing. It reveals operational data, keep outputs redacted and outside Git.
+- PASS (read-only): scripts/backup-supabase.mjs paginates table reads and writes JSON/hash files outside Git. Omits schema/functions/policies/storage/Auth restore material, so it is not a full restorable backup.
+
+## Stage 3 - Local tests
+- PENDING.
+
+## Stage 4 onward
+- PENDING.
+
+## Stage 1 - Production and Supabase connectivity
+- PASS: production URL returned HTTP 200 to HEAD.
+- PASS: Supabase CLI lists project darxbcmazzshfyiyhnvb as ACTIVE_HEALTHY, linked, in organization qkkyepugqhawyznmbife, region sa-east-1.
+- BLOCKED: no SUPABASE_URL, SUPABASE_ANON_KEY, or SUPABASE_SERVICE_ROLE_KEY environment variables in this execution session. No secret values were inspected or recorded.
+
+## Stage 2 - QA scripts
+- PASS: `node scripts/qa-playwright-prod.mjs` completed. Login landing screen displayed AFM STOCK, no public registration, 7 viewport checks passed, no console/page errors, no Firebase requests. Screenshots are outside Git at D:\stockafm-backups\qa-screenshots.
+- DO NOT RUN against production: `test-supabase-v4-acid.mjs` inserts, updates and deletes a product. This conflicts with no production data changes during tests.
+- NOT RUN: `test-supabase-v4-live.mjs`, because it attempts anonymous insert/RPC calls against production. Requires confirmed zero-write policies or isolated staging.
+
+## Stage 3 - Local test suite
+- PASS: `npm test -- --reporter=dot`: 18 files, 69 tests passed in 40.27s.
+
+## Remaining
+- Authenticated browser inspection, RPC and data contract audit against actual DB, C-000001 read-only relation inspection, isolated PostgreSQL test environment, functional/concurrency tests, fresh full backup and restoration verification, and any safe publication remain pending.
+- No production data has been changed. No code correction or deployment made in this continuation.
+
+## Continuation stage 4 - Local access and pending artifacts
+- PASS: `supabase status` reports local Docker daemon unavailable. No Windows restart attempted.
+- PASS: no local `.env` file is present; only `.env.example` exists. Environment variable presence was checked without reading secret contents. SUPABASE_URL / anon / service key are not set in this session.
+- PASS: linked CLI project config targets darxbcmazzshfyiyhnvb. CLI session can list the authorized project, but remote SQL/API tools requiring database credentials are unavailable via current shell.
+- PASS: inspected `scripts/qa-playwright-authenticated.mjs`. It uses visible Chromium, takes no credentials, clicks only module navigation, and captures/report telemetry. Its auth detector waits for text `AFM STOCK v4`, while public login displays `AFM STOCK 2.0`; thus it does not robustly establish authentication and needs manual sign-in plus observation before trusting its report. The required manual sign-in window is open and handed to the user.
+- PASS: inspected `supabase/repairs/C-000001_repair_PROPOSED.sql`. It is outside migrations and ends in ROLLBACK, so it cannot persist changes as written. It locks the box and does not update stock or create movements. It recalculates quantities by product ID plus descriptive note text, but does not constrain to the named source/reversal IDs, verify exact linkage or expected current box state, and could include unrelated historical entries. Keep unapplied. Need revise into a strict guarded repair after remote read-only evidence; no repair applied.
+
+## Continuation stage 5 - Static audit (analysis only, no live RPC execution)
+- PASS: enumerated all migration-defined RPCs and relevant RLS/trigger clauses.
+- Finding: RPCs generally check authorized email and stock updates use a transaction-local `afm.allow_stock_update` flag guarded by a BEFORE UPDATE trigger. Local execution is blocked because Docker is unavailable.
+- Finding: several SECURITY DEFINER routines have `search_path = ''` with schema-qualified relations, which is safer. Earlier migration versions set `search_path = public`; later replacements need checking against final deployed definitions. Static source inspection cannot verify the deployed catalog.
+- Finding: `rpc_execute_stock_movement` checks existing operation_id and returns it without validating request payload equality. Concurrent duplicate operation IDs rely on the unique constraint and may return a uniqueness error rather than prior result. Idempotency contract needs tests/hardening.
+- Finding: `rpc_merge_products` locks primary then secondary in caller-provided order, which can deadlock for reversed concurrent pairs. It also has a retry edge where an existing operation_id skips movement insert but repeats merge effects. Needs isolated regression test and likely correction.
+- Finding: product stock table policy permits authenticated UPDATE on all columns, with trigger protecting only quantity. RPC-only stock changes are enforced, but metadata remains directly writable as intended by UI/service model.
+- Finding: `rpc_create_box` checks empty item array but needs explicit null/type/size/item validation review; no claim of complete RPC security proof yet.
+- LIMITATION: these are static findings from migration text, not execution results against PostgreSQL.
+
+## Still pending
+- Authenticated read-only browser inspection after user signs in.
+- Remote catalog/RPC/data checks and C-000001 relationship evidence. No secret values collected.
+- More detailed review of every RPC and TypeScript/PostgreSQL contract.
+- Isolated PostgreSQL tests without Docker and no Windows restart.
+- Full schema/data backup and restoration test.
+
+## Continuation stage 6 - Authenticated browser inspection (read-only)
+- PASS: authenticated session confirmed in visible production browser as the configured shared account; no credentials copied or recorded.
+- PASS: dashboard showed 183 products without stock.
+- PASS: inventory screen loaded and showed 551 total products with brand/category filters and stock status; no spinner or visible NaN/undefined in inspected view. No product action buttons were activated.
+- PASS: movement history loaded and displayed 250 recent movements. The first two shown for Lampara 07w calida correspond to the stated receipt +2 and reversal -2, with matching IDs embedded in descriptive notes. This visually corroborates the event pair, not box row relationships or current stock through SQL.
+- PASS: navigation to `Más herramientas` rendered all module links. Movement history rendered without stuck loading.
+- PENDING: deeper per-module inspection, 15-minute monitoring, remote read-only SQL evidence, isolated transactional tests, schema-complete backup/restore.
+- Browser remains authenticated for continuation. No production mutations were performed.
+
+## Continuation stage 7 - Further authenticated read-only navigation
+- PASS: production `Sectores del Depósito` rendered. UI shows Sector 1 = 0, Sector 2 = 0, Sector 3 = 0, and all 551 products as "Sin ubicación". This is a material discrepancy requiring owner review; no sector assignments/config changes made.
+- PASS: opened `Logística de Cajas y Retiros`; initial view remained at "Cargando módulo..." when checked. Marked as pending load/failure, not passed.
+- PASS: authenticated `Historial de Movimientos` still showed the two C-000001 movements. No action button was clicked.
+- PENDING: inspect logistics after stable render; other modules, practice sandbox audit, and 15-minute stability telemetry.
+- No write actions used.
+
+## Continuation stage 8 - Sector data lineage and logistics loading
+- PASS (existing Supabase backup read-only): snapshot `supabase-afm-stock-2026-12-13T07-38-12-625Z` contains 551 product rows; 0 rows have a non-empty `sector`; 15 have a non-empty legacy `ubicacion`. `deposito_config.json` has all three expected IDs (`sector_1`, `sector_2`, `sector_3`) with default names. No inventory quantities were changed.
+- PASS (static migration mapping): `scripts/migrate-firebase-to-supabase.mjs` explicitly preserves both `ubicacion` and `sector` as trimmed text fields; frontend `mapRowToProducto` maps both fields directly. Sector UI counts products only by `sector`, while legacy `ubicacion` is displayed separately. Therefore the current UI is consistent with the backed-up Supabase field values; it is not evidence that all 551 originally had sector IDs.
+- BLOCKED: Firebase backup directories referenced locally did not expose readable collection files in this execution, so a product-by-product source comparison cannot yet establish whether sector IDs existed before migration. No arbitrary recovery performed.
+- PASS (authenticated UI): logistics initially showed loading, then rendered on a later inspection. Counts were 0 pending, 0 in transfer, 0 partial receipts, 1 completed/cancelled. Withdrawals tab showed 0 records. This makes the earlier loading state transient, with no confirmed infinite spinner.
+- PENDING: prepare/receive/withdraw detail modals, counts/reconciliation, duplicates, practice sandbox, 15-minute HTTP/Realtime monitor, full RPC/trigger/RLS audit, isolated DB tests, schema-complete backup/restore. No writes performed.
+
+## Continuation stage 9 - Safe workflow screens
+- PASS: opened the real `Preparar Nueva Caja` form from authenticated logistics. It states preparation does not alter stock. Confirm/Save controls were not activated; modal and tutorial were closed without submitting.
+- PASS (limited): `Recibir mercadería` displayed the existing interactive guide. No receive/checklist operation was submitted. Detailed checklist screen remains pending because no real box was selected and no operation should be simulated in production.
+- PENDING: capture timings/HTTP/Realtime for 15 minutes; inspect remaining read-only modules (count, stats, duplicates, quality, quick notes); static exhaustive SQL and practice isolation audit; isolated Postgres; new backup/restoration.
+- Recent findings preserved: current live sector assignments all empty and local Supabase snapshot has sector count zero. Historical comparison remains pending, per owner decision.
+- No production data writes; no files modified except QA_PROGRESS.md.
+
+## Continuation stage 10 - Automated audit setup and local checks
+- PASS: existing snapshot JSON files verified against manifest SHA-256 values (no mismatches).
+- PASS: `npm run typecheck` and production build succeeded. Build reports existing bundle warning: `firebase` chunk 561.57 kB (gzip 132.73 kB). No code changed in this step.
+- PASS: source-mode practice has unit coverage for no Firestore imports, isolated stock behavior, and fake IDs. Runtime network interception in authenticated production remains pending; no practice actions run in live account.
+- PostgreSQL local check: no `psql`, `postgres`, `initdb`, `pg_ctl`, Podman, or Docker daemon detected in PATH/standard install. Supabase local start already fails because Docker is absent. Investigate WASM PostgreSQL package in external temp without changing repo dependencies.
+- Repair C-000001 remains unmodified/unapplied. Existing SQL is guarded by ROLLBACK but uses note text to infer linkage and lacks strict row-count/current-state preconditions. Avoid applying.
+- Authenticated UI review: preparation form opened, explicitly explains no stock change, then closed without submit. Receive action showed tutorial; no live receive executed.
+
+## Continuation stage 11 - PostgreSQL isolated alternative
+- PASS: investigated Windows native PostgreSQL executables and common paths; none installed. Docker daemon unavailable.
+- PASS: installed `@electric-sql/pglite` into a task-specific directory under `%TEMP%`; no repository dependency or Windows service changes.
+- PASS: executed all seven migration SQL files in isolated PGlite 0.3.x after removing only platform-managed extension creation and Supabase Realtime publication statements, and providing stub auth/storage schemas. All migration DDL/functions/triggers/policies compiled.
+- Difference: PGlite is embedded WASM PostgreSQL, not full Supabase. The run did not verify Supabase Auth JWT behavior, Storage, Realtime publication, network RLS enforcement, or production's deployed catalog.
+- Catalog finding: all eight expected RPCs are SECURITY DEFINER. Seven final functions have empty search_path. `rpc_create_box` final proconfig remains `search_path=public`, making its SECURITY DEFINER path less hardened. This is a concrete security hardening candidate, but do not publish until regression testing in isolated DB and review dependencies.
+- PASS: manifest hashes of prior Supabase JSON backup validated. This proves file integrity only, not completeness or restorability.
+- PENDING: run actual isolated RPC transaction/idempotency/concurrency tests, improve backup restoreability verification, authenticated module automation and 15-minute telemetry. Do not conflate migration compilation with RPC execution tests.
+
+## Continuation stage 12 - Isolated RPC suite and hardening
+- PASS: Added repeatable `npm run test:pglite` isolated runner and `@electric-sql/pglite` dev dependency. Harness runs all seven migrations plus the hardening migration, stubbing only Supabase-managed Auth/Storage and skipping Realtime publication.
+- PASS: eight SECURITY DEFINER RPC ACLs checked in isolated catalog: anon cannot EXECUTE; authenticated can.
+- PASS: RPC execution fixtures cover create product with initial stock; entry/exit; box preparation preserves stock; full receipt; 50-item receipt; multi-withdrawal; reconciliation; merge; reversal; negative and zero rejection; unauthorized identity rejection; idempotent movement retry; full rollback of a withdrawal whose later item fails; and 100 sequential (not concurrent) movements.
+- PASS: exact synthetic C-000001 scenario (40 -> 42 -> 40) and proposed repair script replayed on fake rows. It reopens the box, keeps stock 40, preserves both movements, and second committed replay is idempotent. Production repair remains unapplied.
+- PASS: new migration sets `rpc_create_box` SECURITY DEFINER search_path to empty. PGlite compile, proconfig check, runtime box create and receipt tests pass.
+- LIMIT: no concurrent DB sessions, hosted Supabase RLS/HTTP, Auth, Storage, Realtime, or production catalog validated.
+- Local dependencies changed to add PGlite only as dev dependency. npm install reported 18 existing dependency audit findings (9 moderate, 7 high, 2 critical); no broad audit fix run.
+- MCP: `codex mcp add` configured project-specific `read_only=true` endpoint and `codex mcp login` succeeded. `codex mcp list` showed Supabase enabled with OAuth. No write-capable service credential was added.
+- Browser 15-minute monitor remains blocked from automation because Chrome exposes no remote debugging port and the authenticated in-app session cannot be attached to Playwright from the local process. No new authentication state was saved. No monitoring result claimed.
+- PASS: committed and pushed verified SQL hardening plus isolated test runner to `main` as `fabea2d` (`fix(security): harden box RPC search path`). This changes no frontend bundle and applies no remote SQL migration. Existing unrelated untracked QA/auth/repair files were preserved.
+- PENDING: verify Netlify deploy after push. Since only SQL/docs/test tooling changed, production app bundle is expected unchanged, but no deployment status claim yet.
+
+## Final stabilization continuation - 2026-12-13
+- PASS: Supabase CLI access rechecked against linked project `darxbcmazzshfyiyhnvb`. `supabase migration list --linked` now shows all eight local migrations applied remotely, with no pending migration. Remote `pg_proc.proconfig` confirms `rpc_create_box(jsonb,text,boolean)` has `search_path=""`.
+- PASS: fresh logical app-data backup completed immediately before repair at `D:\stockafm-backups\supabase-afm-stock-2026-12-13T08-04-27-444Z`; a post-repair updated backup is at `D:\stockafm-backups\supabase-afm-stock-2026-12-13T08-11-00-670Z`. The latter manifest SHA-256 hashes all verify. It includes 551 products, 1,340 movements, 1,058 edit-history rows, one box and 13 quarantined archive rows. Backup script does not include hosted auth/storage/platform configuration.
+- PASS: production preconditions for C-000001 were freshly queried: stock 40; original receipt is `entrada` qty 2, marked reverted by `rev_1797145741398`; the reversal references the original and has qty 2; no subsequent movement exists for the product; both historical rows remain. The guarded transaction reopened only the box (`estado=preparada`, `cantidadRecibida=0`) and appended an event with the two movement IDs and timestamp. Post-query confirms stock remains 40, the two referenced movement IDs persist, product movement count remains four, and the box history contains one repair event. No stock or movement row was changed.
+- LIMIT: SQL Editor execution did not provide an `auth.jwt()->>'email'` claim; therefore the new event's `usuario` is null. The event remains traceable by timestamp, event type, and exact movement references; the dashboard's authenticated SQL execution history is the actor-level audit trail. No further production write was made.
+- PASS: restored all 11 app-data JSON tables into an isolated PGlite database with current migrations. Every table count and sorted primary-key set matches the source JSON; product stock sum `5298` and movement quantity sum `12294` match exactly; all movement-to-product references resolve; C-000001 restores as prepared. The executable is `scripts/test-pglite-restore.mjs`. This is a logical app-data restore only; hosted Auth, Storage, Realtime, roles/grants/secrets/extensions and platform settings require full Supabase/PostgreSQL services.
+- PASS: compared pre- and post-repair backup manifests. Only `cajas.json` changed; `productos`, `movimientos`, and `historial_ediciones` SHA-256 values are identical.
+- PASS: all existing unit tests completed: 18 files, 69/69 tests. `npm run typecheck`, `npm run build`, and `npm run test:pglite` passed. The build retains the known Firebase chunk warning at 561.57 kB; no Firebase dependency was removed.
+- PASS: Netlify public site API reports published deploy `6b1e514649921ec50016ec51`, branch `main`, state `ready`, commit `fabea2dd810479c7aeaf7fa6082b033cfaf4ec7a`, created 2026-12-13 08:03 UTC. Production URL returns HTTP 200 and serves `/assets/index-BJd5GMv8.js`. The local build asset hash differs because the local build used a different Vite environment than Netlify; deployment identity is confirmed by Netlify's published-deploy metadata. No application/frontend source change was made in `fabea2d`.
+- PASS (15-minute passive run, 08:15:49 UTC start): independent non-persistent Playwright Chromium authenticated and monitored for 15 minutes. Home, inventory and movements had no stuck spinner, NaN/undefined, or horizontal overflow. During the passive window: zero Supabase REST/RPC/Auth requests and zero product refetches; one WebSocket was observed from the page session; no console errors or page errors. No test or browser action changed production data.
+- LIMIT: this first completed run's `firebaseRequestsTotal=1` came from the old broad substring classifier (`/firebase/i`), which can count the static SDK bundle path and does not prove a Firebase backend request. It did not record HTTP status codes or WebSocket closures. The script has since been corrected to classify Firebase hostnames and record HTTP status/failure and Realtime close/error counts, but those new fields are not part of this completed run.
+- BLOCKED (follow-up UI check): the first run timed out selecting the receive and More navigation because accessible names include count badges. Those selectors are now widened; a read-only logistics route check for C-000001 is added to the script. The temporary Chromium context closed at monitor end, so a fresh manual login is required to run this short UI follow-up. No credentials or storage state were saved.
+- PASS: corrected `scripts/qa-playwright-authenticated.mjs` parses with `node --check`. First run's report and three screenshots are retained in `D:\stockafm-backups\qa-authenticated\monitor-15m`.
+
+## Urgent write/RLS audit continuation - 2026-12-13
+- PASS (root cause): `useLogistica.handleTransitionBox` sent `PATCH cajas.estado='cancelada'`; remote RLS policy has only `USING` excluding terminal states, which also becomes the new-row check. That explains the observed HTTP 403. The legacy Firestore path also drops the cancellation reason on the Supabase branch.
+- PASS: created fresh app-data backup before DDL at `D:\stockafm-backups\supabase-afm-stock-2026-12-13T10-14-06-166Z`. All 11 table file hashes match its manifest: 551 productos, 1,340 movimientos, 1,058 historial, 1 caja, 13 quarantine; remaining tables are empty or singleton config/counter. This is not a platform-complete Supabase backup.
+- PASS (isolated): new migration `20261213101446_secure_box_cancellation_and_rpc_acl.sql` compiled and executed in the existing PGlite suite. It revokes anon/PUBLIC EXECUTE from the eight SECURITY DEFINER business RPCs and the stock-trigger function; preserves authenticated access to the app RPCs; and introduces `rpc_cancel_box` with empty search_path, identity validation, row lock, state/transfer/receipt checks, stable operation id, an audit event, and no stock or movement writes.
+- PASS (PGlite): added synthetic prepared-box cancellation, same-operation retry, receive-after-cancel rejection, and received-box rejection. Stock and movement count remain unchanged. Suite reports all 9 RPC ACLs with anon denied and authenticated allowed, plus previous synthetic scenarios. This is not multi-session concurrency or hosted PostgREST/RLS-over-HTTP testing.
+- PASS (frontend contract): `cancelSupabaseBox` sends the transactional RPC, uses a stable key from box id/version, includes the reason, validates the response, and maps authorization/operational failures to Spanish. Added three contract tests. Updated `useLogistica` to route cancellation through it; printing now checks errors and refreshes state.
+- PASS: `npm test -- --reporter=dot` 19 files / 72 tests; `npm run typecheck`; `npm run build` (existing 561.57 kB Firebase chunk warning remains); `npm run test:pglite`; and fresh-backup restore into PGlite all pass. Restore matched all table counts and primary-key sets, stock sum 5,298, movement quantity sum 12,294, and product references.
+- PASS (remote change authorized by mission): `supabase migration list --linked` showed exactly one pending migration. Applied only `20261213101446_secure_box_cancellation_and_rpc_acl.sql` to linked project `darxbcmazzshfyiyhnvb`. Remote catalog now confirms 9 SECURITY DEFINER business RPCs have `anon EXECUTE=false`, `authenticated EXECUTE=true`, and empty search_path; trigger guard has both client roles denied. `rpc_cancel_box` exists once with these permissions.
+- PASS (remote post-check): products 551, movements 1,340, edit history 1,058, boxes 1. C-000001 remains `preparada`, received quantity 0, stock 40, product movement count 4. No commercial data was modified by the migration.
+- PASS (dependency triage): `npm audit` still reports 18 findings (9 moderate, 7 high, 2 critical). Firebase, Vite and Vitest upgrades offered by audit are major-version changes; no broad upgrade was applied. `npm audit --omit=dev` reports 12 production dependency findings (6 moderate, 6 high, 0 critical). A safe non-breaking `websocket-driver` fix was applied only by the audit dry-run to the local install state; package manifests/lockfile are unchanged, so it is not a repository fix or deployed change.
+- OPEN high-risk write paths from independent static review: transfer creation, draft create/delete/process, and physical-count create/save/reconcile still have callers that route to Firestore while Supabase is the active read backend. Product metadata edit omits duplicate-code checking and edit history; archive does not enforce zero stock; box edit lacks version/history guards; direct print error handling was fixed but remains a direct RLS PATCH. These paths were not modified in this stage and prevent an overall operational certification until migrated/tested or safely disabled. No Firebase fallback was invoked by this audit.
+- OPEN static database risks: operation-id payload mismatches in movement/revert/receive/withdraw/reconcile/create-product; merge lock ordering and missing-primary validation; create-box item payload shape/received-quantity validation; reconcile lifecycle/null validation; client-provided audit identity; and text-parsed box linkage on receipt reversal. These require dedicated regression work; PGlite's previous happy-path approvals do not resolve them.
+- OPEN: the current frontend fix has not yet been deployed or exercised against the authenticated production UI. No live cancellation was attempted (prohibited by mission). Recheck the release after safe commit/push and verify the owner-facing screen without submitting writes.
+- Verdict at this point: **NO APTO for a blanket operational certification** while Supabase read views and Firestore write paths remain mixed. The isolated fix and security migration are verified; remaining critical paths need additional work.
+
+## Continuación de publicación - 2026-12-13
+- PASS: respaldo generado en `D:\stockafm-backups\supabase-afm-stock-2026-12-13T11-03-34-996Z`; hashes SHA-256 de las 11 tablas coinciden con el manifiesto.
+- PASS: `20261213105113_harden_stock_operation_retries_and_identity.sql` aplicada al proyecto autorizado `darxbcmazzshfyiyhnvb`; `supabase migration list --linked` confirma que las migraciones locales y remotas están alineadas hasta `20261213105113`.
+- PASS (contrato frontend): cancelación de cajas enruta a `rpc_cancel_box`, no hace PATCH a `cajas`; `cancelBox.test.ts` cubre RPC, clave estable de reintento, errores 42501 y respuesta inválida. Sin cancelación de C-000001 ni escrituras comerciales de prueba.
+- PASS: build de producción ejecutado; mantiene advertencia conocida de chunk Firebase 561.57 kB.
+- PASS: `git diff --check` no informa errores de whitespace.
+- PENDING: consulta detallada del catálogo posterior a la migración; commit/push; despliegue Netlify y verificación de frontend publicado.
+- PENDING: reversión inteligente con opción dejar caja pendiente o cancelarla; no está incorporada ni probada en esta revisión. No certificarla.

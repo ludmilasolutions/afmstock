@@ -1,5 +1,5 @@
 import { getSupabaseClient } from './client';
-import type { Producto } from '@/types/product';
+import type { Producto, ProductoInput } from '@/types/product';
 import type { Movimiento } from '@/types/movement';
 import type { BoxItem } from '@/types/logistics';
 
@@ -134,13 +134,144 @@ export async function createSupabaseBox(params: {
   asDraft?: boolean;
 }): Promise<{ id: string; codigo: string }> {
   const supabase = getSupabaseClient();
+  const operationId = crypto.randomUUID();
   const { data, error } = await supabase.rpc('rpc_create_box', {
     p_items: params.items,
     p_observaciones: params.observaciones || '',
     p_as_draft: Boolean(params.asDraft),
+    p_operation_id: operationId,
   });
   if (error) throw new Error(error.message);
   return data as { id: string; codigo: string };
+}
+
+export async function cancelSupabaseBox(params: {
+  boxId: string;
+  boxVersion: number;
+  motivo?: string;
+}): Promise<{ boxId: string; estado: 'cancelada'; idempotent: boolean }> {
+  const supabase = getSupabaseClient();
+  // A stable key for this box version makes a network retry safe.
+  const operationId = `cancel_${params.boxId}_${params.boxVersion}`;
+  const { data, error } = await supabase.rpc('rpc_cancel_box', {
+    p_operation_id: operationId,
+    p_box_id: params.boxId,
+    p_motivo: params.motivo || '',
+  });
+  if (error) {
+    if (error.code === '42501') throw new Error('No tenés permiso para cancelar esta caja.');
+    if (error.code === 'P0002') throw new Error('La caja ya no existe. Actualizá la pantalla.');
+    if (error.code === '55000') throw new Error(error.message);
+    throw new Error('No se pudo cancelar la caja. Actualizá la pantalla y volvé a intentarlo.');
+  }
+  if (!data?.ok || data.boxId !== params.boxId || data.estado !== 'cancelada') {
+    throw new Error('La respuesta de cancelación no fue válida. Actualizá la pantalla.');
+  }
+  return { boxId: data.boxId, estado: data.estado, idempotent: data.idempotent === true };
+}
+
+export async function createSupabaseTransfer(params: { cajaIds: string[]; observaciones?: string }) {
+  const supabase = getSupabaseClient();
+  const operationId = crypto.randomUUID();
+  const { data, error } = await supabase.rpc('rpc_create_transfer', {
+    p_operation_id: operationId,
+    p_caja_ids: params.cajaIds,
+    p_observaciones: params.observaciones || '',
+    p_usuario: 'ferreteriacarnevale@gmail.com',
+  });
+  if (error) throw new Error(error.message || 'No se pudo crear el traslado.');
+  if (!data?.id || !data?.codigo) throw new Error('La respuesta del traslado no fue válida.');
+  return { id: data.id as string, codigo: data.codigo as string };
+}
+
+export async function processSupabaseDraft(params: {
+  draftId: string;
+  productId: string;
+  tipo: 'entrada' | 'salida';
+  cantidad: number;
+  reason?: string;
+  operationId?: string;
+  usuario?: string;
+}): Promise<string> {
+  const supabase = getSupabaseClient();
+  const operationId = params.operationId || `draft_process_${params.draftId}`;
+  const { data, error } = await supabase.rpc('rpc_process_draft_to_stock', {
+    p_operation_id: operationId,
+    p_draft_id: params.draftId,
+    p_producto_id: params.productId,
+    p_tipo: params.tipo,
+    p_cantidad: params.cantidad,
+    p_nota: params.reason || '',
+    p_usuario: params.usuario || 'ferreteriacarnevale@gmail.com',
+  });
+  if (error) throw new Error(error.message || 'No se pudo procesar el borrador.');
+  return String(data?.operationId || operationId);
+}
+
+export async function updateSupabaseProductMetadata(id: string, input: Partial<ProductoInput>) {
+  const supabase = getSupabaseClient();
+  const payload: Record<string, unknown> = {};
+  const fields: [keyof ProductoInput, string][] = [
+    ['codigo', 'codigo'], ['nombre', 'nombre'], ['marca', 'marca'], ['categoria', 'categoria'],
+    ['ubicacion', 'ubicacion'], ['sector', 'sector'], ['proveedor', 'proveedor'], ['notas', 'notas'],
+  ];
+  for (const [source, target] of fields) if (input[source] !== undefined) payload[target] = input[source];
+  if (input.stockMinimo !== undefined) payload.stock_minimo = Number(input.stockMinimo);
+  const { data, error } = await supabase.rpc('rpc_update_product_metadata', {
+    p_operation_id: crypto.randomUUID(),
+    p_producto_id: id,
+    p_payload: payload,
+  });
+  if (error) {
+    if (error.code === '23505') throw new Error('El código ingresado ya pertenece a otro producto.');
+    throw new Error(error.message || 'No se pudieron guardar los cambios del producto.');
+  }
+  return data;
+}
+
+export async function setSupabaseProductArchived(id: string, archived: boolean) {
+  const { data, error } = await getSupabaseClient().rpc('rpc_set_product_archived', {
+    p_operation_id: crypto.randomUUID(),
+    p_producto_id: id,
+    p_archivado: archived,
+  });
+  if (error) {
+    if (error.code === '55000') throw new Error(error.message);
+    throw new Error(error.message || 'No se pudo actualizar el estado del producto.');
+  }
+  if (!data?.id || data.archivado !== archived) throw new Error('La respuesta de archivado no fue válida.');
+  return data;
+}
+
+export async function updateSupabaseBox(params: { boxId: string; expectedVersion: number; items: BoxItem[]; observaciones?: string; motivo?: string }) {
+  const { data, error } = await getSupabaseClient().rpc('rpc_update_box', {
+    p_operation_id: crypto.randomUUID(),
+    p_box_id: params.boxId,
+    p_expected_version: params.expectedVersion,
+    p_items: params.items,
+    p_observaciones: params.observaciones || '',
+    p_motivo: params.motivo || '',
+  });
+  if (error) {
+    if (error.code === '40001') throw new Error('La caja cambió. Actualizá la pantalla antes de editarla.');
+    throw new Error(error.message || 'No se pudo guardar la caja.');
+  }
+  return data;
+}
+
+export async function transitionSupabaseBoxToPrepared(boxId: string, motivo?: string) {
+  const { error } = await getSupabaseClient().rpc('rpc_transition_box', {
+    p_operation_id: crypto.randomUUID(),
+    p_box_id: boxId,
+    p_estado: 'preparada',
+    p_motivo: motivo || '',
+  });
+  if (error) throw new Error(error.message || 'No se pudo actualizar el estado de la caja.');
+}
+
+export async function recordSupabaseBoxPrint(boxId: string, version: number) {
+  const { error } = await getSupabaseClient().rpc('rpc_record_box_print', { p_box_id: boxId, p_version: version });
+  if (error) throw new Error('No se pudo registrar la solicitud de impresión.');
 }
 
 export async function revertSupabaseMovement(params: {

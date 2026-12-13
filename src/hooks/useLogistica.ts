@@ -22,6 +22,11 @@ import { useAuth } from '@/context/AuthContext';
 import { DATA_BACKEND, getSupabaseClient } from '@/services/supabase/client';
 import {
   createSupabaseBox,
+  cancelSupabaseBox,
+  createSupabaseTransfer,
+  updateSupabaseBox,
+  transitionSupabaseBoxToPrepared,
+  recordSupabaseBoxPrint,
   receiveSupabaseBoxItems,
   confirmSupabaseMultiWithdrawal,
 } from '@/services/supabase/inventorySupabaseService';
@@ -152,51 +157,59 @@ export function useLogistica() {
   const handleUpdateBox = useCallback(
     async (params: { boxId: string; items: BoxItem[]; observaciones?: string; motivo?: string }) => {
       if (DATA_BACKEND === 'supabase') {
-        const supabase = getSupabaseClient();
-        const { error: err } = await supabase
-          .from('cajas')
-          .update({ items: params.items, observaciones: params.observaciones || '', updated_at: new Date().toISOString() })
-          .eq('id', params.boxId);
-        if (err) throw new Error(err.message);
+        const box = boxes.find((candidate) => candidate.id === params.boxId);
+        if (!box) throw new Error('La caja no está cargada. Actualizá la pantalla.');
+        await updateSupabaseBox({ ...params, expectedVersion: box.version });
         await refreshSupabaseLogistics();
         return;
       }
       return await updateBoxItems(params);
     },
-    [refreshSupabaseLogistics]
+    [boxes, refreshSupabaseLogistics]
   );
 
   const handleTransitionBox = useCallback(
     async (boxId: string, status: 'preparada' | 'en_traslado' | 'cancelada', motivo?: string) => {
       if (DATA_BACKEND === 'supabase') {
-        const supabase = getSupabaseClient();
-        const { error: err } = await supabase
-          .from('cajas')
-          .update({ estado: status, updated_at: new Date().toISOString() })
-          .eq('id', boxId);
-        if (err) throw new Error(err.message);
+        if (status === 'cancelada') {
+          const box = boxes.find((candidate) => candidate.id === boxId);
+          if (!box) throw new Error('La caja no está cargada. Actualizá la pantalla.');
+          await cancelSupabaseBox({ boxId, boxVersion: box.version, motivo });
+          await refreshSupabaseLogistics();
+          return;
+        }
+        if (status === 'en_traslado') throw new Error('Para iniciar un traslado, seleccioná las cajas desde el módulo de logística.');
+        await transitionSupabaseBoxToPrepared(boxId, motivo);
         await refreshSupabaseLogistics();
         return;
       }
       return await transitionBoxStatus(boxId, status, motivo);
     },
-    [refreshSupabaseLogistics]
+    [boxes, refreshSupabaseLogistics]
   );
 
   const handlePrintRequest = useCallback(
     async (boxId: string, version: number) => {
       if (DATA_BACKEND === 'supabase') {
-        await getSupabaseClient().from('cajas').update({ ultima_version_impresa: version }).eq('id', boxId);
+        await recordSupabaseBoxPrint(boxId, version);
+        await refreshSupabaseLogistics();
         return;
       }
       return await recordBoxPrintRequest(boxId, version);
     },
-    []
+    [refreshSupabaseLogistics]
   );
 
   const handleCreateTransfer = useCallback(
-    (params: { cajaIds: string[]; observaciones?: string }) => createTransfer(params),
-    []
+    async (params: { cajaIds: string[]; observaciones?: string }) => {
+      if (DATA_BACKEND === 'supabase') {
+        const result = await createSupabaseTransfer(params);
+        await refreshSupabaseLogistics();
+        return result;
+      }
+      return createTransfer(params);
+    },
+    [refreshSupabaseLogistics]
   );
 
   const handleReceiveBox = useCallback(
