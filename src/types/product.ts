@@ -13,6 +13,7 @@ export interface Producto {
   cantidad: number;
   stockMinimo: number;
   ubicacion?: string;
+  sector?: string;
   marca?: string;
   proveedor?: string;
   notas?: string;

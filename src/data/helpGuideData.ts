@@ -18,6 +18,7 @@ export const HELP_CATEGORIES = [
   'Primeros pasos',
   'Productos e inventario',
   'Logística y cajas',
+  'Control y organización',
   'Movimientos y ajustes',
   'Historial y notas',
   'Problemas frecuentes',
@@ -30,6 +31,22 @@ export type HelpCategory = (typeof HELP_CATEGORIES)[number];
  * Diseñada para ampliarse en futuras misiones (duplicados, cajas, traslados, QR, Xprinter, sectores, conteo).
  */
 export const HELP_ARTICLES: HelpArticle[] = [
+  {
+    id: 'guia-rapida-empezar',
+    category: 'Primeros pasos',
+    title: 'Guía rápida para empezar (AFM STOCK v3.0.0)',
+    summary:
+      'Regla fundamental: La mercadería preparada en la ferretería no forma parte del stock del depósito hasta confirmar su recepción física.',
+    steps: [
+      { title: '1. Buscar y evitar duplicados', detail: 'Usá el buscador por nombre, código o medida antes de crear un artículo nuevo.' },
+      { title: '2. Preparar e identificar una caja', detail: 'En Logística, armá la caja (código C-XXXXXX) e imprimí o anotá el código. Esto NO suma stock.' },
+      { title: '3. Recibir mercadería en el depósito', detail: 'Escaneá el QR o buscá el código C-XXXXXX y confirmá la recepción total o parcial para sumar stock.' },
+      { title: '4. Retirar mercadería', detail: 'Usá "Retiro múltiple" en Logística o "Salida" en Movimientos para descontar stock.' },
+      { title: '5. Corregir errores y contar', detail: 'Revertí movimientos equivocados sin borrar historial y usá "Conteo y Conciliación" para controles físicos.' },
+    ],
+    tip: 'La mercadería preparada en la ferretería no forma parte del stock del depósito hasta confirmar su recepción física.',
+    keywords: ['guia rapida', 'empezar', 'regla', 'fundamental', 'caja', 'recibir', 'retirar', 'conteo', 'v3'],
+  },
   {
     id: 'primeros-pasos',
     category: 'Primeros pasos',
@@ -196,6 +213,42 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     example: 'Ejemplo: el sistema dice 12 pinceles pero contaste 10 → ponés 10 y motivo "Conteo físico".',
     keywords: ['ajuste', 'ajustar', 'conteo', 'diferencia', 'corregir', 'rotura'],
+  },
+  {
+    id: 'sectores-deposito',
+    category: 'Control y organización',
+    title: 'Organizar los 3 sectores del depósito',
+    summary: 'Asigná cada producto a Sector 1, Sector 2 o Sector 3 para encontrarlo rápido.',
+    steps: [
+      { title: 'Configurá los nombres reales', detail: 'En "Sectores (3)", tocá "Configurar nombres" para renombrar Sector 1, 2 y 3.' },
+      { title: 'Asigná individual o masivamente', detail: 'Elegí el sector en cada fila o marcá varios productos y usá "Asignar selección".' },
+    ],
+    tip: 'Cambiar el sector nunca altera las existencias del producto.',
+    keywords: ['sectores', 'ubicacion', 'pasillo', 'estanteria', 'organizar'],
+  },
+  {
+    id: 'conteo-fisico-conciliacion',
+    category: 'Control y organización',
+    title: 'Hacer un conteo físico y conciliar diferencias',
+    summary: 'Contá el depósito por sector, categoría o completo sin tocar el stock hasta revisar diferencias.',
+    steps: [
+      { title: 'Iniciá una sesión de conteo', detail: 'En "Conteo y Conciliación", elegí alcance y activá "Conteo ciego" si querés contar sin ver el stock teórico.' },
+      { title: 'Cargá las cantidades físicas', detail: 'Podés guardar avance y seguir después desde el celular. Esto NO cambia el stock.' },
+      { title: 'Finalizá y conciliá', detail: 'Al finalizar, revisá las diferencias (y si hubo movimientos durante el conteo) y tocá "Conciliar" para generar el ajuste auditable.' },
+    ],
+    keywords: ['conteo', 'fisico', 'conciliacion', 'diferencias', 'inventario', 'ciego'],
+  },
+  {
+    id: 'alertas-calidad',
+    category: 'Control y organización',
+    title: 'Usar Alertas, Calidad y Estadísticas',
+    summary: 'Revisá pendientes del día, duplicados y reportes operativos del depósito.',
+    steps: [
+      { title: 'Centro de Operaciones y Alertas', detail: 'Al entrar ves primero las cajas pendientes, conteos activos y alertas de stock bajo o sin stock.' },
+      { title: 'Posponer o descartar', detail: 'Podés posponer una alerta 24 horas o resolverla yendo directo a la operación.' },
+      { title: 'Estadísticas y CSV', detail: 'En "Estadísticas" consultás entradas, salidas, top de movimiento y distribución por sectores con exportación CSV.' },
+    ],
+    keywords: ['alertas', 'calidad', 'estadisticas', 'reportes', 'csv', 'duplicados'],
   },
   {
     id: 'revertir-movimientos',
