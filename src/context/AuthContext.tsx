@@ -1,14 +1,19 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { User } from 'firebase/auth';
 import {
   onAuthUserChange,
   loginWithEmail,
   requestPasswordReset,
   logoutUser,
 } from '@/services/authService';
+import { DATA_BACKEND, getSupabaseClient } from '@/services/supabase/client';
+
+export interface AppAuthUser {
+  uid: string;
+  email: string | null;
+}
 
 interface AuthContextType {
-  user: User | null;
+  user: AppAuthUser | null;
   loading: boolean;
   login: (email: string, pass: string) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
@@ -18,26 +23,58 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<AppAuthUser | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (DATA_BACKEND === 'supabase') {
+      const supabase = getSupabaseClient();
+      supabase.auth.getSession().then(({ data }) => {
+        const u = data.session?.user;
+        setUser(u ? { uid: u.id, email: u.email ?? null } : null);
+        setLoading(false);
+      });
+      const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+        const u = session?.user;
+        setUser(u ? { uid: u.id, email: u.email ?? null } : null);
+        setLoading(false);
+      });
+      return () => sub.subscription.unsubscribe();
+    }
+
     const unsubscribe = onAuthUserChange((firebaseUser) => {
-      setUser(firebaseUser);
+      setUser(firebaseUser ? { uid: firebaseUser.uid, email: firebaseUser.email } : null);
       setLoading(false);
     });
     return () => unsubscribe();
   }, []);
 
   const login = async (email: string, pass: string) => {
+    if (DATA_BACKEND === 'supabase') {
+      const supabase = getSupabaseClient();
+      const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password: pass });
+      if (error) throw new Error(error.message);
+      return;
+    }
     await loginWithEmail(email, pass);
   };
 
   const resetPassword = async (email: string) => {
+    if (DATA_BACKEND === 'supabase') {
+      const supabase = getSupabaseClient();
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim());
+      if (error) throw new Error(error.message);
+      return;
+    }
     await requestPasswordReset(email);
   };
 
   const logout = async () => {
+    if (DATA_BACKEND === 'supabase') {
+      const supabase = getSupabaseClient();
+      await supabase.auth.signOut();
+      return;
+    }
     await logoutUser();
   };
 
