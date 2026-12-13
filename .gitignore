@@ -28,3 +28,5 @@ Thumbs.db
 backups/
 *.backup.json
 serviceAccountKey*.json
+firebase-debug.log
+firestore-debug.log

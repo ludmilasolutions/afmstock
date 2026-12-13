@@ -6,9 +6,7 @@ import {
   User,
   Auth,
 } from 'firebase/auth';
-import { doc, getDoc, Firestore } from 'firebase/firestore';
-import { auth, db } from './firebase/config';
-import { UserProfile, normalizeUserRole } from '@/types/user';
+import { auth } from './firebase/config';
 
 export function onAuthUserChange(
   callback: (user: User | null) => void,
@@ -35,30 +33,4 @@ export async function requestPasswordReset(
 
 export async function logoutUser(authInstance: Auth = auth): Promise<void> {
   await firebaseSignOut(authInstance);
-}
-
-/**
- * Lee el perfil de autorización en `usuarios/{uid}`.
- * Devuelve null si el documento no existe (cuenta no autorizada o en transición).
- */
-export async function fetchUserProfile(
-  uid: string,
-  firestoreInstance: Firestore = db
-): Promise<UserProfile | null> {
-  try {
-    const snap = await getDoc(doc(firestoreInstance, 'usuarios', uid));
-    if (!snap.exists()) return null;
-    const data = snap.data();
-    return {
-      uid,
-      email: String(data.email || ''),
-      nombre: data.nombre ? String(data.nombre) : undefined,
-      rol: normalizeUserRole(data.rol),
-      activo: data.activo !== false,
-      sucursal: data.sucursal ? String(data.sucursal) : undefined,
-    };
-  } catch (err) {
-    console.warn('No se pudo leer perfil de usuario en Firestore:', err);
-    return null;
-  }
 }

@@ -1,49 +1,24 @@
 rules_version = '2';
 
-// AFM STOCK — Reglas Candidatas de Cloud Firestore (Misión 01)
-// IMPORTANTE: No desplegar en producción sin antes poblar la colección `usuarios/{uid}`
-// con todos los empleados legítimos (ver procedimiento de publicación).
+// AFM STOCK — Reglas Simplificadas de Cloud Firestore (Misión 01.1)
+// Modelo definitivo: cuenta única compartida autorizada por UID de Firebase Auth.
+// Sin roles diferenciados, sin lecturas extra en Firestore (óptimo para Plan Spark).
+// IMPORTANTE: Reemplazar el UID autorizado con el UID confirmado por el responsable antes de desplegar.
 service cloud.firestore {
   match /databases/{database}/documents {
 
     // =========================================================================
-    // FUNCIONES AUXILIARES DE AUTORIZACIÓN
+    // AUTORIZACIÓN POR UID ÚNICO DE CUENTA COMPARTIDA
     // =========================================================================
 
-    function isSignedIn() {
+    function isAuthorizedAccount() {
       return request.auth != null
         && request.auth.token.email != null
-        && request.auth.token.email != '';
-    }
-
-    function userDocPath() {
-      return /databases/$(database)/documents/usuarios/$(request.auth.uid);
-    }
-
-    function hasUserProfile() {
-      return isSignedIn() && exists(userDocPath());
-    }
-
-    function userProfile() {
-      return get(userDocPath()).data;
-    }
-
-    // Usuario autorizado: debe existir en `usuarios/{uid}` y no estar deshabilitado.
-    // Se tolera ausencia del campo `activo` en documentos históricos (activo != false).
-    function isAuthorizedUser() {
-      return hasUserProfile()
-        && userProfile().get('activo', true) == true
-        && (
-          userProfile().rol == 'admin'
-          || userProfile().rol == 'operador'
-          || userProfile().rol == 'usuario' // Compatibilidad con documentos históricos
-        );
-    }
-
-    function isAdmin() {
-      return hasUserProfile()
-        && userProfile().get('activo', true) == true
-        && userProfile().rol == 'admin';
+        && request.auth.token.email != ''
+        && request.auth.uid in [
+          // PENDIENTE DE CONFIRMACIÓN DEL RESPONSABLE ANTES DE DESPLEGAR
+          'PENDIENTE_UID_CUENTA_COMPARTIDA'
+        ];
     }
 
     function isNonNegativeNumber(val) {
@@ -63,78 +38,59 @@ service cloud.firestore {
     }
 
     // =========================================================================
-    // COLECCIÓN: usuarios (Gestión de autorización y roles)
-    // =========================================================================
-    match /usuarios/{userId} {
-      // Cada usuario autenticado puede leer su propio perfil; el admin puede leer todos.
-      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
-
-      // Solo un administrador puede crear, modificar o eliminar perfiles/roles.
-      // Impide autoasignación de permisos y escalada de privilegios.
-      allow create, update: if isAdmin()
-        && request.resource.data.keys().hasAll(['email', 'rol'])
-        && request.resource.data.email is string
-        && (request.resource.data.rol == 'admin' || request.resource.data.rol == 'operador' || request.resource.data.rol == 'usuario');
-
-      allow delete: if isAdmin() && request.auth.uid != userId;
-    }
-
-    // =========================================================================
     // COLECCIÓN: productos
     // =========================================================================
     match /productos/{productoId} {
-      allow read: if isAuthorizedUser();
+      allow read: if isAuthorizedAccount();
 
-      allow create: if isAuthorizedUser()
+      allow create: if isAuthorizedAccount()
         && request.resource.data.keys().hasAll(['nombre', 'cantidad'])
         && request.resource.data.nombre is string
         && request.resource.data.nombre.size() > 0
         && isNonNegativeNumber(request.resource.data.cantidad)
         && (!request.resource.data.keys().hasAny(['stockMinimo']) || isNonNegativeNumber(request.resource.data.stockMinimo));
 
-      allow update: if isAuthorizedUser()
+      allow update: if isAuthorizedAccount()
         && request.resource.data.keys().hasAll(['nombre', 'cantidad'])
         && request.resource.data.nombre is string
         && request.resource.data.nombre.size() > 0
         && isNonNegativeNumber(request.resource.data.cantidad)
         && (!request.resource.data.keys().hasAny(['stockMinimo']) || isNonNegativeNumber(request.resource.data.stockMinimo));
 
-      // Eliminación física reservada a administradores para prevenir pérdida accidental
-      allow delete: if isAdmin();
+      allow delete: if isAuthorizedAccount();
     }
 
     // =========================================================================
     // COLECCIÓN: movimientos
     // =========================================================================
     match /movimientos/{movimientoId} {
-      allow read: if isAuthorizedUser();
+      allow read: if isAuthorizedAccount();
 
-      allow create: if isAuthorizedUser()
+      allow create: if isAuthorizedAccount()
         && request.resource.data.keys().hasAll(['productoId', 'tipo', 'cantidad'])
         && request.resource.data.productoId is string
         && request.resource.data.productoId.size() > 0
         && isValidMovementType(request.resource.data.tipo)
         && isPositiveNumber(request.resource.data.cantidad);
 
-      // Los movimientos no deben editarse retroactivamente
+      // Inmutable: los movimientos no pueden editarse retroactivamente
       allow update: if false;
 
-      // Compatible con revertMovement actual (hasta Misión 02)
-      allow delete: if isAuthorizedUser();
+      // Compatible con revertMovement actual (se endurecerá en Misión 02)
+      allow delete: if isAuthorizedAccount();
     }
 
     // =========================================================================
     // COLECCIÓN: historialEdiciones (Auditoría inmutable)
     // =========================================================================
     match /historialEdiciones/{historialId} {
-      allow read: if isAuthorizedUser();
+      allow read: if isAuthorizedAccount();
 
-      allow create: if isAuthorizedUser()
+      allow create: if isAuthorizedAccount()
         && request.resource.data.keys().hasAll(['productoId', 'tipo'])
         && request.resource.data.productoId is string
         && isValidHistoryType(request.resource.data.tipo);
 
-      // Inmutable: nadie puede alterar ni borrar registros de auditoría
       allow update, delete: if false;
     }
 
@@ -142,15 +98,21 @@ service cloud.firestore {
     // COLECCIÓN: borradores (Notas rápidas)
     // =========================================================================
     match /borradores/{borradorId} {
-      allow read: if isAuthorizedUser();
+      allow read: if isAuthorizedAccount();
 
-      allow create: if isAuthorizedUser()
+      allow create: if isAuthorizedAccount()
         && request.resource.data.keys().hasAll(['texto'])
         && request.resource.data.texto is string
         && request.resource.data.texto.size() > 0;
 
-      allow update: if isAuthorizedUser();
-      allow delete: if isAuthorizedUser();
+      allow update, delete: if isAuthorizedAccount();
+    }
+
+    // =========================================================================
+    // COLECCIÓN: usuarios (Bloqueada al cliente — impide autoautorización)
+    // =========================================================================
+    match /usuarios/{userId} {
+      allow read, write: if false;
     }
 
     // =========================================================================

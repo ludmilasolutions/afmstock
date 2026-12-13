@@ -9,10 +9,6 @@ const mockResetPassword = vi.fn();
 vi.mock('@/context/AuthContext', () => ({
   useAuth: () => ({
     user: null,
-    profile: null,
-    role: 'operador',
-    isAdmin: false,
-    isAuthorized: false,
     loading: false,
     login: mockLogin,
     resetPassword: mockResetPassword,
