@@ -55,8 +55,13 @@ export function subscribeSupabaseProducts(
   onError?: (err: Error) => void
 ) {
   const supabase = getSupabaseClient();
+  let currentList: Producto[] = [];
+
   fetchSupabaseProducts()
-    .then(onChange)
+    .then((items) => {
+      currentList = items;
+      onChange(currentList);
+    })
     .catch((err) => {
       console.error('Error cargando productos desde Supabase:', err);
       onError?.(err instanceof Error ? err : new Error(String(err)));
@@ -64,8 +69,21 @@ export function subscribeSupabaseProducts(
 
   const channel = supabase
     .channel('afm-productos-rt')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'productos' }, () => {
-      fetchSupabaseProducts().then(onChange).catch(console.error);
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'productos' }, (payload) => {
+      if (payload.eventType === 'INSERT' && payload.new) {
+        const added = mapRowToProducto(payload.new);
+        currentList = [...currentList.filter((p) => p.id !== added.id), added].sort((a, b) =>
+          (a.nombre || '').localeCompare(b.nombre || '', 'es', { sensitivity: 'base' })
+        );
+        onChange(currentList);
+      } else if (payload.eventType === 'UPDATE' && payload.new) {
+        const updated = mapRowToProducto(payload.new);
+        currentList = currentList.map((p) => (p.id === updated.id ? updated : p));
+        onChange(currentList);
+      } else if (payload.eventType === 'DELETE' && payload.old?.id) {
+        currentList = currentList.filter((p) => p.id !== payload.old.id);
+        onChange(currentList);
+      }
     })
     .subscribe();
 

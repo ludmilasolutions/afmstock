@@ -29,16 +29,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     if (DATA_BACKEND === 'supabase') {
       const supabase = getSupabaseClient();
-      supabase.auth.getSession().then(({ data }) => {
-        const u = data.session?.user;
-        setUser(u ? { uid: u.id, email: u.email ?? null } : null);
+      const applyUser = (u: { id: string; email?: string | null } | null | undefined) => {
+        setUser((prev) => {
+          if (!u) return null;
+          const nextEmail = u.email ?? null;
+          if (prev && prev.uid === u.id && prev.email === nextEmail) return prev;
+          return { uid: u.id, email: nextEmail };
+        });
         setLoading(false);
-      });
-      const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-        const u = session?.user;
-        setUser(u ? { uid: u.id, email: u.email ?? null } : null);
-        setLoading(false);
-      });
+      };
+
+      supabase.auth.getSession().then(({ data }) => applyUser(data.session?.user));
+      const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => applyUser(session?.user));
       return () => sub.subscription.unsubscribe();
     }
 

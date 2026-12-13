@@ -23,8 +23,10 @@ export function useProductos() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
 
+  const userId = user?.uid ?? null;
+
   useEffect(() => {
-    if (!user) {
+    if (!userId) {
       setProducts([]);
       setLoading(false);
       return;
@@ -57,7 +59,7 @@ export function useProductos() {
     );
 
     return () => unsubscribe();
-  }, [user]);
+  }, [userId]);
 
   const addProduct = useCallback(
     async (input: ProductoInput) => {
