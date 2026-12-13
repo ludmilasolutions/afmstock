@@ -103,7 +103,7 @@ async function main() {
     assert.equal(await req('DELETE', 'cajas/caja_1', AUTH_TOKEN), 403);
   });
 
-  await test('Permite crear traslado y retiro inmutable (bloquea edición/borrado de retiros)', async () => {
+  await test('Permite crear traslado y rechaza recepción/retiro sin movimientos atómicos', async () => {
     assert.equal(
       await req('PATCH', 'traslados/t_1', AUTH_TOKEN, {
         codigo: { stringValue: 'T-000001' },
@@ -114,15 +114,26 @@ async function main() {
     );
     assert.equal(await req('DELETE', 'traslados/t_1', AUTH_TOKEN), 403);
 
+    // Recepción directa de caja sin movimiento atómico -> RECHAZADA (403)
+    assert.equal(
+      await req('PATCH', 'cajas/caja_1', AUTH_TOKEN, {
+        codigo: { stringValue: 'C-000001' },
+        estado: { stringValue: 'recibida_completa' },
+        version: { integerValue: '2' },
+        items: { arrayValue: { values: [{ mapValue: { fields: { productoId: { stringValue: 'p1' } } } }] } },
+      }),
+      403
+    );
+
+    // Retiro directo sin movimiento atómico -> RECHAZADO (403)
     assert.equal(
       await req('PATCH', 'retiros/r_1', AUTH_TOKEN, {
         codigo: { stringValue: 'R-000001' },
         items: { arrayValue: { values: [{ stringValue: 'p1' }] } },
-        movimientoIds: { arrayValue: { values: [{ stringValue: 'mov_1' }] } },
+        movimientoIds: { arrayValue: { values: [{ stringValue: 'mov_inexistente' }] } },
       }),
-      200
+      403
     );
-    assert.equal(await req('DELETE', 'retiros/r_1', AUTH_TOKEN), 403);
   });
 
   console.log(`\n[M03 Emulator] TODAS LAS PRUEBAS LOGÍSTICAS APROBADAS: ${passed}/${passed}`);

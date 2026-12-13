@@ -18,6 +18,7 @@ import {
   RetiroMultiple,
   RetiroItem,
   MAX_ITEMS_PER_ATOMIC_OP,
+  MAX_ITEMS_PER_BOX,
 } from '@/types/logistics';
 import { generateOperationId, INVENTORY_SCHEMA_VERSION } from './inventoryTransactionService';
 
@@ -94,8 +95,8 @@ export async function createBox(
   if (!params.items.length) {
     throw new Error('Agregá al menos un producto a la caja.');
   }
-  if (params.items.length > MAX_ITEMS_PER_ATOMIC_OP) {
-    throw new Error(`Por seguridad transaccional, una caja puede tener hasta ${MAX_ITEMS_PER_ATOMIC_OP} productos distintos.`);
+  if (params.items.length > MAX_ITEMS_PER_BOX) {
+    throw new Error(`Una caja puede tener hasta ${MAX_ITEMS_PER_BOX} productos distintos.`);
   }
   for (const it of params.items) {
     if (!it.productoId || !it.cantidadEsperada || it.cantidadEsperada <= 0) {
@@ -369,131 +370,150 @@ export async function createTransfer(
 /**
  * Confirma recepción física completa o parcial de una caja.
  * Actualiza stock y crea movimientos individuales atómicamente (compatible con getAfter()).
+ * Si supera MAX_ITEMS_PER_ATOMIC_OP (5 ítems por límite de 20 lecturas en Firestore Rules),
+ * procesa en bloques atómicos secuenciales, idempotentes y recuperables.
  */
 export async function receiveBoxItems(
   params: {
     boxId: string;
     expectedVersion: number;
     quantitiesByProductId: Record<string, number>;
+    sectorByProductId?: Record<string, string>;
     nota?: string;
     operationId?: string;
     userEmail: string;
   },
   firestoreInstance: Firestore = db
 ): Promise<string> {
-  const opId = params.operationId?.trim() || generateOperationId('rec');
-  const entries = Object.entries(params.quantitiesByProductId).filter(([, qty]) => qty > 0);
-  if (entries.length === 0) {
+  const baseOpId = params.operationId?.trim() || generateOperationId('rec');
+  const allEntries = Object.entries(params.quantitiesByProductId).filter(([, qty]) => qty > 0);
+  if (allEntries.length === 0) {
     throw new Error('Ingresá al menos una cantidad mayor a 0 para recibir.');
   }
-  if (entries.length > MAX_ITEMS_PER_ATOMIC_OP) {
-    throw new Error(`Máximo ${MAX_ITEMS_PER_ATOMIC_OP} productos por recepción atómica.`);
+
+  // Dividir en bloques seguros de hasta MAX_ITEMS_PER_ATOMIC_OP (5) ítems
+  const chunks: Array<Array<[string, number]>> = [];
+  for (let i = 0; i < allEntries.length; i += MAX_ITEMS_PER_ATOMIC_OP) {
+    chunks.push(allEntries.slice(i, i + MAX_ITEMS_PER_ATOMIC_OP));
   }
 
   const boxRef = doc(firestoreInstance, 'cajas', params.boxId);
-  const firstMovRef = doc(firestoreInstance, 'movimientos', `${opId}_0`);
 
-  return await runTransaction(firestoreInstance, async (transaction) => {
-    const [boxDoc, firstMovDoc] = await Promise.all([
-      transaction.get(boxRef),
-      transaction.get(firstMovRef),
-    ]);
+  for (let chunkIdx = 0; chunkIdx < chunks.length; chunkIdx++) {
+    const entries = chunks[chunkIdx];
+    const opId = chunks.length === 1 ? baseOpId : `${baseOpId}_b${chunkIdx}`;
+    const firstMovRef = doc(firestoreInstance, 'movimientos', `${opId}_0`);
 
-    if (firstMovDoc.exists()) {
-      return opId; // Idempotente: recepción ya confirmada
-    }
+    await runTransaction(firestoreInstance, async (transaction) => {
+      const [boxDoc, firstMovDoc] = await Promise.all([
+        transaction.get(boxRef),
+        transaction.get(firstMovRef),
+      ]);
 
-    if (!boxDoc.exists()) throw new Error('La caja no existe.');
-    const boxData = boxDoc.data() as CajaLogistica;
-
-    if (boxData.estado === 'cancelada' || boxData.estado === 'recibida_completa') {
-      throw new Error(`No se puede recibir una caja en estado "${boxData.estado}".`);
-    }
-
-    if ((boxData.version || 1) !== params.expectedVersion) {
-      throw new Error('La caja fue modificada por otro dispositivo. Revisá el contenido actualizado antes de recibir.');
-    }
-
-    const prodRefs = entries.map(([prodId]) => doc(firestoreInstance, 'productos', prodId));
-    const prodDocs = await Promise.all(prodRefs.map((r) => transaction.get(r)));
-
-    const updatedItems = boxData.items.map((item) => ({ ...item }));
-
-    entries.forEach(([prodId, qty], idx) => {
-      const boxItem = updatedItems.find((i) => i.productoId === prodId);
-      if (!boxItem) throw new Error(`El producto ${prodId} no pertenece a esta caja.`);
-
-      const pendiente = boxItem.cantidadEsperada - boxItem.cantidadRecibida;
-      if (qty > pendiente) {
-        throw new Error(
-          `No podés recibir ${qty} u. de "${boxItem.productoNombre}": solo quedan ${pendiente} pendientes.`
-        );
+      if (firstMovDoc.exists()) {
+        return; // Idempotente: este bloque ya fue confirmado
       }
 
-      const prodDoc = prodDocs[idx];
-      if (!prodDoc.exists()) {
-        throw new Error(`El producto "${boxItem.productoNombre}" no existe en el catálogo.`);
-      }
-      const prodData = prodDoc.data();
-      if (prodData.unificadoEnId) {
-        throw new Error(
-          `"${boxItem.productoNombre}" fue unificado en otro producto. Editá la caja para actualizar el artículo antes de recibir.`
-        );
-      }
-      if (prodData.archivado === true) {
-        throw new Error(`"${boxItem.productoNombre}" está archivado. Restauralo antes de recibir.`);
+      if (!boxDoc.exists()) throw new Error('La caja no existe.');
+      const boxData = boxDoc.data() as CajaLogistica;
+
+      if (boxData.estado === 'cancelada' || boxData.estado === 'recibida_completa') {
+        throw new Error(`No se puede recibir una caja en estado "${boxData.estado}".`);
       }
 
-      const stockActual = typeof prodData.cantidad === 'number' ? prodData.cantidad : Number(prodData.cantidad) || 0;
-      const nuevoStock = stockActual + qty;
-      const movId = `${opId}_${idx}`;
+      if ((boxData.version || 1) !== params.expectedVersion) {
+        throw new Error('La caja fue modificada por otro dispositivo. Revisá el contenido actualizado antes de recibir.');
+      }
 
-      transaction.update(prodRefs[idx], {
-        cantidad: nuevoStock,
-        ultimoMovimientoId: movId,
-        schemaVersion: INVENTORY_SCHEMA_VERSION,
-        fechaEdicion: serverTimestamp(),
-        usuarioEdicion: params.userEmail,
+      const prodRefs = entries.map(([prodId]) => doc(firestoreInstance, 'productos', prodId));
+      const prodDocs = await Promise.all(prodRefs.map((r) => transaction.get(r)));
+
+      const updatedItems = boxData.items.map((item) => ({ ...item }));
+      const createdMovIds: string[] = [];
+
+      entries.forEach(([prodId, qty], idx) => {
+        const boxItem = updatedItems.find((i) => i.productoId === prodId);
+        if (!boxItem) throw new Error(`El producto ${prodId} no pertenece a esta caja.`);
+
+        const pendiente = boxItem.cantidadEsperada - boxItem.cantidadRecibida;
+        if (qty > pendiente) {
+          throw new Error(
+            `No podés recibir ${qty} u. de "${boxItem.productoNombre}": solo quedan ${pendiente} pendientes.`
+          );
+        }
+
+        const prodDoc = prodDocs[idx];
+        if (!prodDoc.exists()) {
+          throw new Error(`El producto "${boxItem.productoNombre}" no existe en el catálogo.`);
+        }
+        const prodData = prodDoc.data();
+        if (prodData.unificadoEnId) {
+          throw new Error(
+            `"${boxItem.productoNombre}" fue unificado en otro producto. Editá la caja para actualizar el artículo antes de recibir.`
+          );
+        }
+        if (prodData.archivado === true) {
+          throw new Error(`"${boxItem.productoNombre}" está archivado. Restauralo antes de recibir.`);
+        }
+
+        const stockActual = typeof prodData.cantidad === 'number' ? prodData.cantidad : Number(prodData.cantidad) || 0;
+        const nuevoStock = stockActual + qty;
+        const movId = `${opId}_${idx}`;
+        createdMovIds.push(movId);
+
+        const prodUpdate: Record<string, any> = {
+          cantidad: nuevoStock,
+          ultimoMovimientoId: movId,
+          schemaVersion: INVENTORY_SCHEMA_VERSION,
+          fechaEdicion: serverTimestamp(),
+          usuarioEdicion: params.userEmail,
+        };
+        if (params.sectorByProductId?.[prodId]) {
+          prodUpdate.sector = params.sectorByProductId[prodId];
+        }
+
+        transaction.update(prodRefs[idx], prodUpdate);
+
+        transaction.set(doc(firestoreInstance, 'movimientos', movId), {
+          productoId: prodId,
+          productoNombre: prodData.nombre || boxItem.productoNombre,
+          tipo: 'entrada',
+          cantidad: qty,
+          stockAnterior: stockActual,
+          stockPosterior: nuevoStock,
+          nota: `Recepción caja ${boxData.codigo}${params.nota?.trim() ? ` — ${params.nota.trim()}` : ''}`,
+          operationId: movId,
+          schemaVersion: INVENTORY_SCHEMA_VERSION,
+          fecha: serverTimestamp(),
+          usuario: params.userEmail,
+        });
+
+        boxItem.cantidadRecibida += qty;
       });
 
-      transaction.set(doc(firestoreInstance, 'movimientos', movId), {
-        productoId: prodId,
-        productoNombre: prodData.nombre || boxItem.productoNombre,
-        tipo: 'entrada',
-        cantidad: qty,
-        stockAnterior: stockActual,
-        stockPosterior: nuevoStock,
-        nota: `Recepción caja ${boxData.codigo}${params.nota?.trim() ? ` — ${params.nota.trim()}` : ''}`,
-        operationId: movId,
-        schemaVersion: INVENTORY_SCHEMA_VERSION,
-        fecha: serverTimestamp(),
-        usuario: params.userEmail,
+      const isComplete = updatedItems.every((i) => i.cantidadRecibida >= i.cantidadEsperada);
+      const nextEstado: BoxStatus = isComplete ? 'recibida_completa' : 'recibida_parcial';
+      const prevEvents = Array.isArray(boxData.historialEventos) ? boxData.historialEventos.slice(-19) : [];
+
+      transaction.update(boxRef, {
+        items: updatedItems,
+        estado: nextEstado,
+        ultimaRecepcionMovimientoIds: createdMovIds,
+        fechaActualizacion: serverTimestamp(),
+        historialEventos: [
+          ...prevEvents,
+          {
+            tipo: 'recepcion',
+            fecha: new Date().toISOString(),
+            detalle: `Recepción ${isComplete ? 'completa' : 'parcial'} confirmada (${entries.length} artículos${chunks.length > 1 ? `, bloque ${chunkIdx + 1}/${chunks.length}` : ''}).`,
+            version: boxData.version || 1,
+          },
+        ],
       });
-
-      boxItem.cantidadRecibida += qty;
     });
+  }
 
-    const isComplete = updatedItems.every((i) => i.cantidadRecibida >= i.cantidadEsperada);
-    const nextEstado: BoxStatus = isComplete ? 'recibida_completa' : 'recibida_parcial';
-    const prevEvents = Array.isArray(boxData.historialEventos) ? boxData.historialEventos.slice(-19) : [];
-
-    transaction.update(boxRef, {
-      items: updatedItems,
-      estado: nextEstado,
-      fechaActualizacion: serverTimestamp(),
-      historialEventos: [
-        ...prevEvents,
-        {
-          tipo: 'recepcion',
-          fecha: new Date().toISOString(),
-          detalle: `Recepción ${isComplete ? 'completa' : 'parcial'} confirmada (${entries.length} artículos).`,
-          version: boxData.version || 1,
-        },
-      ],
-    });
-
-    return opId;
-  });
+  return baseOpId;
 }
 
 /**

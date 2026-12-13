@@ -66,4 +66,5 @@ export interface RetiroMultiple {
   fechaCreacion?: any;
 }
 
-export const MAX_ITEMS_PER_ATOMIC_OP = 15;
+export const MAX_ITEMS_PER_ATOMIC_OP = 5;
+export const MAX_ITEMS_PER_BOX = 50;
