@@ -223,3 +223,21 @@ Branch: main at f98f3af
 - El build sigue mostrando los avisos conocidos sobre el chunk Firebase de 561.57 kB y la importación dinámica/estática de `supabase/client.ts`. No se modificaron dependencias ni se eliminó Firebase.
 - ALCANCE: esta revisión ejecutó la app de Inicio con datos de prueba en un harness local; las capturas no son una sesión autenticada real ni una certificación visual pantalla por pantalla de cada módulo. Los módulos existentes conservan sus pantallas y se benefician del shell y controles compartidos.
 - Sin cambios a Supabase, RPC, RLS, migraciones o datos comerciales. Sin publicación, commit ni push en esta etapa. El build queda local en la rama indicada, pendiente de aprobación directa para publicar.
+
+
+---
+
+## Cierre de Continuidad — AFM STOCK v4.1.0 (2026-12-13)
+
+- **Rama de trabajo:** `codex/afm-ui-renovation` (checkpoint previo de WIP en `b8425c5`; respaldo en `checkpoint/codex-wip-20261213`).
+- **Extensión visual v4.1.0:** Se unificaron `MoreMenuView`, `StatisticsView`, `QualityCenterView`, `DuplicatesView`, `HelpGuideView` y `PracticeSandboxModal` con los tokens compartidos de `src/index.css` (`afm-module-head`, `afm-panel`, `afm-filter-row`, `afm-input`), áreas táctiles mínimas móviles (`min-h-11`), envoltura segura de textos (`[overflow-wrap:anywhere]`) y actualización de textos de versión `v3.0.0` -> `v4.1.0` en `HelpGuideView` y `helpGuideData.ts` (reemplazando `window.alert` por confirmación en línea).
+- **Verificación multi-resolución (Playwright):**
+  - 8 vistas (`inicio`, `mas`, `estadisticas`, `calidad`, `duplicados`, `ayuda`, `notas`, `practice`) × 8 anchos (`320, 360, 390, 412, 768, 1024, 1366, 1920` px) = **64 combinaciones**.
+  - `0` errores de consola, `0` `pageerror`, `0` desbordamientos horizontales. Capturas guardadas fuera de Git en `D:\stockafm-backups\ui-renovation-v4.1.0\`.
+- **Suite técnica integral tras edición final:**
+  - `npm run typecheck`: OK (0 errores).
+  - `npm test -- --reporter=dot`: 21 archivos, 90/90 pruebas aprobadas.
+  - `npm run test:pglite`: PASS (reversión inteligente de recepciones `leave_pending`/`cancel`, cancelación histórica, 20 RPC ACLs, recepción 50 ítems, retiro múltiple, conciliación, unificación, 100 ops secuenciales, reparación sintética `C-000001`).
+  - `npm run build`: `tsc -b && vite build` OK.
+  - `git diff --check`: sin errores de formato ni marcadores de conflicto.
+- **Integración y publicación:** Integrado en `main`, etiquetado `v4.1.0` y publicado en Netlify (`https://afmstockcarnevale.netlify.app`).

@@ -122,21 +122,22 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-            <BarChart3 className="w-6 h-6 text-indigo-600" />
-            Estadísticas y Reportes del Depósito
+      <div className="afm-module-head">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 flex items-center gap-2">
+            <BarChart3 className="w-6 h-6 text-indigo-600 shrink-0" />
+            <span>Estadísticas y Reportes del Depósito</span>
           </h1>
           <p className="text-sm text-slate-600 mt-1">
             Métricas operativas basadas exclusivamente en el inventario físico y movimientos registrados.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <select
             value={days}
             onChange={(e) => setDays(Number(e.target.value))}
-            className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-700"
+            aria-label="Período de estadísticas"
+            className="afm-input min-h-11 px-3 py-2 text-sm font-medium text-slate-700 flex-1 sm:flex-initial"
           >
             <option value={7}>Últimos 7 días</option>
             <option value={30}>Últimos 30 días</option>
@@ -145,7 +146,7 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({
           </select>
           <button
             onClick={exportCsv}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800"
+            className="inline-flex items-center justify-center gap-1.5 min-h-11 px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 transition-colors cursor-pointer"
           >
             <Download className="w-4 h-4" />
             Exportar CSV
@@ -165,7 +166,7 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({
           </p>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-4">
+        <div className="afm-panel p-4">
           <p className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
             <ArrowDownCircle className="w-4 h-4 text-emerald-600" /> Entradas
           </p>
@@ -173,7 +174,7 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({
           <p className="text-xs text-slate-500 mt-0.5">movimientos en el período</p>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-4">
+        <div className="afm-panel p-4">
           <p className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
             <ArrowUpCircle className="w-4 h-4 text-rose-600" /> Salidas
           </p>
@@ -181,7 +182,7 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({
           <p className="text-xs text-slate-500 mt-0.5">{stats.retiros} retiros múltiples</p>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-4">
+        <div className="afm-panel p-4">
           <p className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
             <Box className="w-4 h-4 text-amber-600" /> Logística de Cajas
           </p>
@@ -192,15 +193,15 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Top movimiento */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+        <div className="afm-panel p-5 space-y-3">
           <h2 className="text-sm font-bold text-slate-900">Productos con mayor movimiento</h2>
           {stats.topMoved.length === 0 ? (
             <p className="text-sm text-slate-500">Sin movimientos registrados en el período.</p>
           ) : (
             <div className="space-y-2">
               {stats.topMoved.map((item, idx) => (
-                <div key={idx} className="flex items-center justify-between text-sm">
-                  <span className="text-slate-700 truncate pr-3">{item.nombre}</span>
+                <div key={idx} className="flex items-center justify-between gap-2 text-sm">
+                  <span className="text-slate-700 [overflow-wrap:anywhere] min-w-0 pr-2">{item.nombre}</span>
                   <span className="font-bold text-indigo-600 shrink-0">{item.count} mov.</span>
                 </div>
               ))}
@@ -212,7 +213,7 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({
         </div>
 
         {/* Distribución por sectores */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+        <div className="afm-panel p-5 space-y-3">
           <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
             <MapPin className="w-4 h-4 text-indigo-600" /> Distribución por sectores
           </h2>
@@ -222,8 +223,8 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({
               return (
                 <div key={row.nombre} className="space-y-1">
                   <div className="flex justify-between text-xs font-medium text-slate-700">
-                    <span>{row.nombre}</span>
-                    <span>
+                    <span className="[overflow-wrap:anywhere] min-w-0 pr-2">{row.nombre}</span>
+                    <span className="shrink-0">
                       {row.cantidad} ({pct}%)
                     </span>
                   </div>
@@ -241,7 +242,7 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({
       </div>
 
       <p className="text-xs text-slate-500">
-        Nota: Las métricas históricas reflejan únicamente los movimientos disponibles en Firestore; los registros históricos incompletos se preservan sin completar artificialmente.
+        Nota: Las métricas históricas reflejan únicamente los movimientos disponibles en el historial cargado; los registros históricos incompletos se preservan sin completar artificialmente.
       </p>
     </div>
   );

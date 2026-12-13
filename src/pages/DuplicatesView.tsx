@@ -79,20 +79,20 @@ export const DuplicatesView: React.FC<DuplicatesViewProps> = ({
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs flex flex-col gap-3">
+      <div className="afm-panel flex flex-col gap-3">
         <div className="flex items-start gap-3">
           <div className="w-10 h-10 rounded-2xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center flex-shrink-0">
             <Sparkles className="w-5 h-5" />
           </div>
-          <div>
-            <h2 className="text-base font-bold text-slate-900">Centro de Productos Duplicados</h2>
-            <p className="text-xs text-slate-600 mt-0.5">
+          <div className="min-w-0">
+            <h1 className="text-lg font-bold text-slate-900">Centro de Productos Duplicados</h1>
+            <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
               Revisá posibles artículos repetidos lado a lado. Nada se fusiona automáticamente: vos elegís qué conservar y confirmás el stock físico real.
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        <div className="afm-filter-row flex items-center gap-2 overflow-x-auto pb-1">
           {[
             { id: 'all', label: `Todos (${groups.length})` },
             { id: 'exact', label: `Exactos (${groups.filter((g) => g.level === 'exact').length})` },
@@ -115,7 +115,7 @@ export const DuplicatesView: React.FC<DuplicatesViewProps> = ({
       </div>
 
       {filteredGroups.length === 0 ? (
-        <div className="bg-white rounded-3xl p-12 border border-dashed border-slate-200 text-center flex flex-col items-center gap-2">
+        <div className="afm-panel p-8 sm:p-12 border-dashed text-center flex flex-col items-center gap-2">
           <CheckCircle2 className="w-9 h-9 text-emerald-500" />
           <h4 className="text-sm font-bold text-slate-800">Sin duplicados pendientes en esta categoría</h4>
           <p className="text-xs text-slate-500">El catálogo no presenta coincidencias activas con el filtro seleccionado.</p>
@@ -127,19 +127,20 @@ export const DuplicatesView: React.FC<DuplicatesViewProps> = ({
             return (
               <div
                 key={g.id}
-                className="bg-white rounded-2xl p-4 md:p-5 border border-slate-200/90 shadow-xs flex flex-col gap-3"
+                className="afm-panel p-4 md:p-5 flex flex-col gap-3"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center flex-wrap gap-2 min-w-0">
                     {levelBadge(g.level)}
-                    <span className="text-xs font-semibold text-slate-600">
+                    <span className="text-xs font-semibold text-slate-600 [overflow-wrap:anywhere]">
                       {g.reasons.join(' · ')}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Button
                       variant="outline"
                       size="sm"
+                      className="min-h-11 sm:min-h-9"
                       onClick={() => handleDismiss(g.id)}
                       icon={<XCircle className="w-3.5 h-3.5" />}
                     >
@@ -147,6 +148,7 @@ export const DuplicatesView: React.FC<DuplicatesViewProps> = ({
                     </Button>
                     <Button
                       size="sm"
+                      className="min-h-11 sm:min-h-9"
                       onClick={() => setPairToMerge([a, b])}
                       icon={<GitMerge className="w-3.5 h-3.5" />}
                     >
@@ -163,9 +165,9 @@ export const DuplicatesView: React.FC<DuplicatesViewProps> = ({
                       className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/70 flex items-start justify-between gap-3"
                     >
                       <div className="min-w-0">
-                        <p className="text-sm font-bold text-slate-900 truncate">{prod.nombre}</p>
-                        <p className="text-xs font-mono text-slate-500 mt-0.5">{prod.codigo || 'S/C'}</p>
-                        <p className="text-xs text-slate-600 mt-1">
+                        <p className="text-sm font-bold text-slate-900 [overflow-wrap:anywhere]">{prod.nombre}</p>
+                        <p className="text-xs font-mono text-slate-500 mt-0.5 [overflow-wrap:anywhere]">{prod.codigo || 'S/C'}</p>
+                        <p className="text-xs text-slate-600 mt-1 [overflow-wrap:anywhere]">
                           {prod.categoria || 'Sin categoría'} · {prod.marca || 'Sin marca'} · {movCountByProduct.get(prod.id) || 0} movs.
                         </p>
                       </div>

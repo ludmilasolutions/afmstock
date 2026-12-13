@@ -60,14 +60,16 @@ export const QualityCenterView: React.FC<QualityCenterViewProps> = ({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-          <ShieldCheck className="w-6 h-6 text-indigo-600" />
-          Centro de Calidad del Inventario
-        </h1>
-        <p className="text-sm text-slate-600 mt-1">
-          Diagnóstico de consistencia del catálogo. Distingue errores reales de campos opcionales y nunca altera existencias automáticamente.
-        </p>
+      <div className="afm-module-head">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 flex items-center gap-2">
+            <ShieldCheck className="w-6 h-6 text-indigo-600 shrink-0" />
+            <span>Centro de Calidad del Inventario</span>
+          </h1>
+          <p className="text-sm text-slate-600 mt-1">
+            Diagnóstico de consistencia del catálogo. Distingue errores reales de campos opcionales y nunca altera existencias automáticamente.
+          </p>
+        </div>
       </div>
 
       {/* Errores / Riesgos reales */}
@@ -119,31 +121,31 @@ export const QualityCenterView: React.FC<QualityCenterViewProps> = ({
           Organización y campos opcionales (no son errores)
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
+          <div className="afm-panel p-4 space-y-2">
             <p className="text-xs font-semibold text-slate-500">Sin sector asignado</p>
             <p className="text-2xl font-bold text-slate-900">{analysis.sinUbicacion.length}</p>
             <button
               onClick={() => onNavigate('sectors')}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:underline"
+              className="inline-flex items-center gap-1.5 min-h-11 px-2 -ml-2 rounded-lg text-xs font-semibold text-indigo-600 hover:bg-indigo-50 hover:underline cursor-pointer"
             >
               <MapPin className="w-3.5 h-3.5" />
               Asignar sectores
             </button>
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
+          <div className="afm-panel p-4 space-y-2">
             <p className="text-xs font-semibold text-slate-500">Sin categoría</p>
             <p className="text-2xl font-bold text-slate-900">{analysis.sinCategoria.length}</p>
             <p className="text-xs text-slate-500">Campo opcional</p>
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
+          <div className="afm-panel p-4 space-y-2">
             <p className="text-xs font-semibold text-slate-500">Sin código</p>
             <p className="text-2xl font-bold text-slate-900">{analysis.sinCodigo.length}</p>
             <p className="text-xs text-slate-500">Campo opcional</p>
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
+          <div className="afm-panel p-4 space-y-2">
             <p className="text-xs font-semibold text-slate-500">Archivables (stock 0)</p>
             <p className="text-2xl font-bold text-slate-900">{analysis.archivables.length}</p>
             <p className="text-xs text-slate-500">Candidatos a archivo si ya no se trabajan</p>

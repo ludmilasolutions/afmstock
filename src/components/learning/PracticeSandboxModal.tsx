@@ -123,7 +123,7 @@ export const PracticeSandboxModal: React.FC<PracticeSandboxModalProps> = ({ isOp
               </button>
               <button
                 onClick={() => runAction(() => practiceExit(state, selectedProdId, numQty), 'Salida física simulada registrada (-stock).')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700"
+                className="inline-flex items-center justify-center gap-1.5 min-h-11 px-3.5 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 cursor-pointer"
               >
                 <ArrowUpCircle className="w-4 h-4" />
                 Retiro / Salida
@@ -135,7 +135,7 @@ export const PracticeSandboxModal: React.FC<PracticeSandboxModalProps> = ({ isOp
                     'Caja preparada (fijate que el stock simulado NO cambió todavía).'
                   )
                 }
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700"
+                className="inline-flex items-center justify-center gap-1.5 min-h-11 px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 cursor-pointer"
               >
                 <Package className="w-4 h-4" />
                 Preparar caja (sin sumar stock)
@@ -149,8 +149,8 @@ export const PracticeSandboxModal: React.FC<PracticeSandboxModalProps> = ({ isOp
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">Cajas de práctica</h3>
               <div className="space-y-2">
                 {state.boxes.map((b) => (
-                  <div key={b.codigo} className="p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-3">
-                    <div className="text-xs">
+                  <div key={b.codigo} className="p-3 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                    <div className="text-xs min-w-0 [overflow-wrap:anywhere]">
                       <span className="font-bold text-slate-900">{b.codigo}</span> ·{' '}
                       <span className="text-slate-600">
                         {b.items[0].nombre} ({b.items[0].marca}) × {b.items[0].cantidad}
@@ -164,13 +164,13 @@ export const PracticeSandboxModal: React.FC<PracticeSandboxModalProps> = ({ isOp
                             `Caja ${b.codigo} recibida: recién ahora se sumó al stock simulado.`
                           )
                         }
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700"
+                        className="inline-flex items-center justify-center gap-1 min-h-10 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 cursor-pointer shrink-0"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         Recibir caja
                       </button>
                     ) : (
-                      <span className="text-xs font-semibold text-emerald-700">Recibida ✓</span>
+                      <span className="text-xs font-semibold text-emerald-700 shrink-0">Recibida ✓</span>
                     )}
                   </div>
                 ))}
@@ -184,8 +184,8 @@ export const PracticeSandboxModal: React.FC<PracticeSandboxModalProps> = ({ isOp
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">Movimientos simulados</h3>
               <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
                 {state.movements.slice(0, 6).map((m) => (
-                  <div key={m.id} className="p-2.5 flex items-center justify-between gap-2 text-xs bg-white">
-                    <div>
+                  <div key={m.id} className="p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs bg-white">
+                    <div className="min-w-0 [overflow-wrap:anywhere]">
                       <span className="font-bold text-slate-800">{m.tipo.toUpperCase()}</span> · {m.productoNombre} ({m.cantidad})
                       <span className="text-slate-500 ml-1">— {m.nota}</span>
                     </div>
@@ -194,7 +194,7 @@ export const PracticeSandboxModal: React.FC<PracticeSandboxModalProps> = ({ isOp
                         onClick={() =>
                           runAction(() => practiceRevertMovement(state, m.id), `Movimiento ${m.id} revertido conservando historial.`)
                         }
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 shrink-0"
+                        className="inline-flex items-center justify-center gap-1 min-h-10 px-3 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 shrink-0 cursor-pointer"
                       >
                         <Undo2 className="w-3 h-3" />
                         Revertir
