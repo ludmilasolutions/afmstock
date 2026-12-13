@@ -16,8 +16,8 @@ service cloud.firestore {
         && request.auth.token.email != null
         && request.auth.token.email != ''
         && request.auth.uid in [
-          // PENDIENTE DE CONFIRMACIÓN DEL RESPONSABLE ANTES DE DESPLEGAR
-          'PENDIENTE_UID_CUENTA_COMPARTIDA'
+          // Cuenta oficial compartida confirmada: ferreteriacarnevale@gmail.com
+          'nEcubUvkv1fxIcTWEk5qSOICTMX2'
         ];
     }
 
