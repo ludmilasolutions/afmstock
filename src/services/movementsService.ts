@@ -2,6 +2,7 @@ import {
   collection,
   query,
   orderBy,
+  limit,
   onSnapshot,
   Firestore,
 } from 'firebase/firestore';
@@ -37,9 +38,10 @@ export function mapDocToMovimiento(id: string, data: Record<string, any>): Movim
 export function subscribeMovements(
   onData: (movements: Movimiento[]) => void,
   onError?: (error: Error) => void,
-  firestoreInstance: Firestore = db
+  firestoreInstance: Firestore = db,
+  maxItems = 250
 ) {
-  const q = query(collection(firestoreInstance, 'movimientos'), orderBy('fecha', 'desc'));
+  const q = query(collection(firestoreInstance, 'movimientos'), orderBy('fecha', 'desc'), limit(maxItems));
   return onSnapshot(
     q,
     (snapshot) => {
