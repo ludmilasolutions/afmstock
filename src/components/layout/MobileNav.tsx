@@ -1,68 +1,96 @@
 import React from 'react';
 import { NavSection } from './Sidebar';
-import { LayoutDashboard, Boxes, Truck, ClipboardCheck, Bell } from 'lucide-react';
+import { Home, PackagePlus, Truck, ArrowUpCircle, Grid } from 'lucide-react';
 
 interface MobileNavProps {
   activeSection: NavSection;
   onNavigate: (section: NavSection) => void;
+  onQuickPrepare?: () => void;
+  onQuickReceive?: () => void;
+  onQuickWithdraw?: () => void;
+  pendingBoxesCount?: number;
+  alertsCount?: number;
   lowStockCount?: number;
   draftsCount?: number;
-  alertsCount?: number;
 }
 
 export const MobileNav: React.FC<MobileNavProps> = ({
   activeSection,
   onNavigate,
-  lowStockCount = 0,
+  onQuickPrepare,
+  onQuickReceive,
+  onQuickWithdraw,
+  pendingBoxesCount = 0,
   alertsCount = 0,
 }) => {
-  const items = [
-    { id: 'inicio' as NavSection, label: 'Inicio', icon: <LayoutDashboard className="w-5 h-5" /> },
-    {
-      id: 'productos' as NavSection,
-      label: 'Stock',
-      icon: <Boxes className="w-5 h-5" />,
-      badge: lowStockCount > 0 ? lowStockCount : undefined,
-      badgeBg: 'bg-amber-500',
-    },
-    { id: 'logistica' as NavSection, label: 'Logística', icon: <Truck className="w-5 h-5" /> },
-    { id: 'conteos' as NavSection, label: 'Conteos', icon: <ClipboardCheck className="w-5 h-5" /> },
-    {
-      id: 'alertas' as NavSection,
-      label: 'Alertas',
-      icon: <Bell className="w-5 h-5" />,
-      badge: alertsCount > 0 ? alertsCount : undefined,
-      badgeBg: 'bg-rose-500',
-    },
-  ];
+  const isMoreActive = activeSection !== 'inicio' && activeSection !== 'logistica';
 
   return (
     <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200 z-40 flex items-center justify-around py-1.5 px-2 shadow-lg">
-      {items.map((item) => {
-        const isActive = activeSection === item.id;
-        return (
-          <button
-            key={item.id}
-            onClick={() => onNavigate(item.id)}
-            aria-label={`Ir a ${item.label}`}
-            className={`relative flex flex-col items-center justify-center flex-1 py-1 px-1 rounded-xl transition-all cursor-pointer ${
-              isActive ? 'text-indigo-600 font-bold' : 'text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <div className="relative">
-              {item.icon}
-              {item.badge !== undefined && (
-                <span
-                  className={`absolute -top-1 -right-2.5 ${item.badgeBg} text-white font-mono font-bold text-[9px] min-w-[16px] h-4 px-1 rounded-full flex items-center justify-center shadow-xs`}
-                >
-                  {item.badge > 99 ? '99+' : item.badge}
-                </span>
-              )}
-            </div>
-            <span className="text-[10px] mt-1 font-medium">{item.label}</span>
-          </button>
-        );
-      })}
+      <button
+        onClick={() => onNavigate('inicio')}
+        aria-label="Ir a Inicio"
+        className={`flex flex-col items-center justify-center flex-1 py-1 rounded-xl cursor-pointer ${
+          activeSection === 'inicio' ? 'text-indigo-600 font-bold' : 'text-slate-500'
+        }`}
+      >
+        <Home className="w-5 h-5" />
+        <span className="text-[10px] mt-1 font-medium">Inicio</span>
+      </button>
+
+      <button
+        onClick={() => (onQuickPrepare ? onQuickPrepare() : onNavigate('logistica'))}
+        aria-label="Preparar caja"
+        className="flex flex-col items-center justify-center flex-1 py-1 rounded-xl text-slate-500 hover:text-indigo-600 cursor-pointer"
+      >
+        <PackagePlus className="w-5 h-5" />
+        <span className="text-[10px] mt-1 font-medium">Preparar</span>
+      </button>
+
+      <button
+        onClick={() => (onQuickReceive ? onQuickReceive() : onNavigate('logistica'))}
+        aria-label="Recibir mercadería"
+        className={`relative flex flex-col items-center justify-center flex-1 py-1 rounded-xl cursor-pointer ${
+          activeSection === 'logistica' ? 'text-indigo-600 font-bold' : 'text-slate-500'
+        }`}
+      >
+        <div className="relative">
+          <Truck className="w-5 h-5" />
+          {pendingBoxesCount > 0 && (
+            <span className="absolute -top-1 -right-2.5 bg-emerald-600 text-white font-mono font-bold text-[9px] min-w-[16px] h-4 px-1 rounded-full flex items-center justify-center">
+              {pendingBoxesCount}
+            </span>
+          )}
+        </div>
+        <span className="text-[10px] mt-1 font-medium">Recibir</span>
+      </button>
+
+      <button
+        onClick={() => (onQuickWithdraw ? onQuickWithdraw() : onNavigate('logistica'))}
+        aria-label="Retirar mercadería"
+        className="flex flex-col items-center justify-center flex-1 py-1 rounded-xl text-slate-500 hover:text-rose-600 cursor-pointer"
+      >
+        <ArrowUpCircle className="w-5 h-5" />
+        <span className="text-[10px] mt-1 font-medium">Retirar</span>
+      </button>
+
+      <button
+        onClick={() => onNavigate('mas')}
+        aria-label="Más herramientas"
+        className={`relative flex flex-col items-center justify-center flex-1 py-1 rounded-xl cursor-pointer ${
+          isMoreActive ? 'text-indigo-600 font-bold' : 'text-slate-500'
+        }`}
+      >
+        <div className="relative">
+          <Grid className="w-5 h-5" />
+          {alertsCount > 0 && (
+            <span className="absolute -top-1 -right-2.5 bg-rose-500 text-white font-mono font-bold text-[9px] min-w-[16px] h-4 px-1 rounded-full flex items-center justify-center">
+              {alertsCount > 99 ? '99+' : alertsCount}
+            </span>
+          )}
+        </div>
+        <span className="text-[10px] mt-1 font-medium">Más</span>
+      </button>
     </nav>
   );
 };

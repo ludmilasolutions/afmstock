@@ -24,7 +24,10 @@ import { Spinner } from '@/components/common/Spinner';
 import { InteractiveTourOverlay } from '@/components/learning/InteractiveTourOverlay';
 import { PracticeSandboxModal } from '@/components/learning/PracticeSandboxModal';
 import {
+  INTERACTIVE_TUTORIALS,
   getCompletedTutorials,
+  hasSeenAutoGuide,
+  markAutoGuideSeen,
   markTutorialCompleted,
   type InteractiveTutorial,
 } from '@/data/tutorialsData';
@@ -33,6 +36,9 @@ import { Plus, WifiOff } from 'lucide-react';
 // Code splitting por módulo (Fase D — Optimización de bundle)
 const OperationsHomeView = lazy(() =>
   import('@/pages/OperationsHomeView').then((m) => ({ default: m.OperationsHomeView }))
+);
+const MoreMenuView = lazy(() =>
+  import('@/pages/MoreMenuView').then((m) => ({ default: m.MoreMenuView }))
 );
 const MovementsView = lazy(() =>
   import('@/pages/MovementsView').then((m) => ({ default: m.MovementsView }))
@@ -304,8 +310,43 @@ export const App: React.FC = () => {
     }
   };
 
+  const pendingBoxesCount = useMemo(
+    () => boxes.filter((b) => b.estado !== 'recibida_completa' && b.estado !== 'cancelada').length,
+    [boxes]
+  );
+
+  const triggerAutoGuide = (tutorialId: string) => {
+    if (hasSeenAutoGuide(tutorialId)) return;
+    const found = INTERACTIVE_TUTORIALS.find((t) => t.id === tutorialId);
+    if (found) {
+      markAutoGuideSeen(tutorialId);
+      setActiveTutorial(found);
+    }
+  };
+
+  const handleQuickPrepare = () => {
+    setActiveSection('logistica');
+    triggerAutoGuide('preparar-caja');
+  };
+
+  const handleQuickReceive = () => {
+    setActiveSection('logistica');
+    triggerAutoGuide('recibir-mercaderia');
+  };
+
+  const handleQuickWithdraw = () => {
+    setActiveSection('logistica');
+    triggerAutoGuide('retirar-varios-productos');
+  };
+
+  const handleQuickDirectEntry = () => {
+    handleOpenNewMovement('entrada');
+    triggerAutoGuide('entrada-directa');
+  };
+
   const sectionTitles: Record<NavSection, string> = {
-    inicio: 'Centro de Operaciones',
+    inicio: 'AFM STOCK · Depósito',
+    mas: 'Más herramientas',
     productos: 'Existencias e Inventario',
     sectores: 'Sectores del Depósito',
     duplicados: 'Centro de Productos Duplicados',
@@ -330,6 +371,10 @@ export const App: React.FC = () => {
           setActiveSection(s);
           if (s === 'productos') setFilterStockLevel('all');
         }}
+        onQuickPrepare={handleQuickPrepare}
+        onQuickReceive={handleQuickReceive}
+        onQuickWithdraw={handleQuickWithdraw}
+        pendingBoxesCount={pendingBoxesCount}
         lowStockCount={lowStockCount}
         draftsCount={pendingDraftsCount}
         alertsCount={activeAlerts.length}
@@ -363,11 +408,29 @@ export const App: React.FC = () => {
                 <OperationsHomeView
                   products={products}
                   boxes={boxes}
-                  counts={physicalCounts}
                   alerts={activeAlerts}
+                  config={depositoConfig}
                   onNavigate={navigateFriendly}
+                  onQuickPrepare={handleQuickPrepare}
+                  onQuickReceive={handleQuickReceive}
+                  onQuickWithdraw={handleQuickWithdraw}
+                  onQuickDirectEntry={handleQuickDirectEntry}
+                  onViewProduct={handleOpenDetail}
                   onOpenLearning={() => setActiveSection('ayuda')}
                   onOpenPractice={() => setPracticeOpen(true)}
+                />
+              )}
+
+              {activeSection === 'mas' && (
+                <MoreMenuView
+                  onNavigate={(s) => {
+                    setActiveSection(s);
+                    if (s === 'productos') setFilterStockLevel('all');
+                  }}
+                  onOpenPractice={() => setPracticeOpen(true)}
+                  lowStockCount={lowStockCount}
+                  alertsCount={activeAlerts.length}
+                  draftsCount={pendingDraftsCount}
                 />
               )}
 
@@ -510,6 +573,10 @@ export const App: React.FC = () => {
           setActiveSection(s);
           if (s === 'productos') setFilterStockLevel('all');
         }}
+        onQuickPrepare={handleQuickPrepare}
+        onQuickReceive={handleQuickReceive}
+        onQuickWithdraw={handleQuickWithdraw}
+        pendingBoxesCount={pendingBoxesCount}
         lowStockCount={lowStockCount}
         draftsCount={pendingDraftsCount}
         alertsCount={activeAlerts.length}
