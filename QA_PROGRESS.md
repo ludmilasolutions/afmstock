@@ -207,3 +207,5 @@ Branch: main at f98f3af
 - Se renombraron las referencias de callback del componente como onQuickStockEntry para quitar «directo» del contrato. Tutorial, ayuda y modo práctica reflejan el efecto inmediato.
 - PASS: typecheck, build, git diff --check, 82/82 Vitest.
 - Publicación pendiente.
+
+- Commit 2df7bef3232ab2f3a4c2cda8c9ee3899af826dc5 en main. Netlify API deploy 6b1ee486797d3f9f761c635e, ready y commit coincidente. Página, index y OperationsHomeView responden HTTP 200. El chunk publicado contiene «Sumar stock ahora» y ya no contiene «Ingreso rápido». SW permanece v28.
