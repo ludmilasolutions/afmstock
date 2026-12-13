@@ -19,6 +19,7 @@ import {
   confirmMultiWithdrawal,
 } from '@/services/logisticsService';
 import { useAuth } from '@/context/AuthContext';
+import { DATA_BACKEND, getSupabaseClient } from '@/services/supabase/client';
 
 export function useLogistica() {
   const { user } = useAuth();
@@ -37,6 +38,21 @@ export function useLogistica() {
     }
 
     setLoading(true);
+    if (DATA_BACKEND === 'supabase') {
+      const supabase = getSupabaseClient();
+      Promise.all([
+        supabase.from('cajas').select('*').order('created_at', { ascending: false }).limit(100),
+        supabase.from('traslados').select('*').order('created_at', { ascending: false }).limit(50),
+        supabase.from('retiros').select('*').order('created_at', { ascending: false }).limit(100),
+      ]).then(([bRes, tRes, rRes]) => {
+        setBoxes((bRes.data || []) as any);
+        setTransfers((tRes.data || []) as any);
+        setWithdrawals((rRes.data || []) as any);
+        setLoading(false);
+      });
+      return;
+    }
+
     let readyCount = 0;
     const markReady = () => {
       readyCount++;

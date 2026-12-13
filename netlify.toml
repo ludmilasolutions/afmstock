@@ -2,6 +2,11 @@
   publish = "dist"
   command = "npm run build"
 
+[build.environment]
+  VITE_DATA_BACKEND = "supabase"
+  VITE_SUPABASE_URL = "https://darxbcmazzshfyiyhnvb.supabase.co"
+  VITE_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRhcnhiY21henpzaGZ5aXlobnZiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxMzM1MjEsImV4cCI6MjExMjcwOTUyMX0.Ju6fhKcNBf0C2l2wHqiQ1FKUAL-RtQyQ3HDEdTtwkWc"
+
 [[redirects]]
   from = "/*"
   to = "/index.html"

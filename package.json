@@ -1,7 +1,7 @@
 {
   "name": "afm-stock",
   "private": true,
-  "version": "3.0.0",
+  "version": "4.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "firebase": "^10.14.1",
     "lucide-react": "^0.460.0",
     "qrcode": "^1.5.4",

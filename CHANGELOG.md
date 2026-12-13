@@ -1,5 +1,15 @@
 # Changelog — AFM STOCK (Ferretería Carnevale)
 
+## [4.0.0] — En preparación (`feature/supabase-migration-v4`)
+
+### Arquitectura Supabase (PostgreSQL + Auth + RLS + RPCs ACID + Realtime + Storage)
+- Proyecto `afm-stock` (`darxbcmazzshfyiyhnvb`) provisionado en São Paulo (`sa-east-1`, Plan Free, **$0**).
+- 11 tablas relacionales con restricciones `CHECK (cantidad >= 0)` e índices de búsqueda, incluyendo `archivo_historico_cuarentena` para preservación 100% sin pérdida de registros históricos incompatibles.
+- 8 funciones RPC ACID (`SECURITY DEFINER`, `SET search_path = ''`, `SELECT ... FOR UPDATE`, idempotencia por `operation_id`, `REVOKE ALL FROM PUBLIC`, `GRANT EXECUTE TO authenticated`) que eliminan el límite de 5 ítems por bloque de Firestore (hasta 50 ítems en 1 sola transacción SQL).
+- RLS Zero Trust verificado en vivo contra PostgreSQL para la cuenta compartida `ferreteriacarnevale@gmail.com`.
+- Bucket privado `product-photos` con políticas RLS en Storage (1 GB gratuito).
+- Migración preliminar verificada con matriz de conciliación 0 pérdida: 551 productos, 1.338 movimientos válidos, 13 movimientos históricos en cuarentena y 1.058 registros de historial de ediciones.
+
 ## [3.0.0] — 2026-12-13
 
 ### Agregado

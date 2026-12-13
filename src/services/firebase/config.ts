@@ -1,6 +1,13 @@
 import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
 import { getAuth, Auth, connectAuthEmulator } from 'firebase/auth';
-import { getFirestore, Firestore, connectFirestoreEmulator } from 'firebase/firestore';
+import {
+  getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+  Firestore,
+  connectFirestoreEmulator,
+} from 'firebase/firestore';
 
 export interface FirebaseClient {
   app: FirebaseApp;
@@ -19,7 +26,19 @@ const firebaseConfig = {
 
 const app: FirebaseApp = getApps().length ? getApp() : initializeApp(firebaseConfig);
 const auth: Auth = getAuth(app);
-const db: Firestore = getFirestore(app);
+let db: Firestore;
+try {
+  db =
+    typeof window !== 'undefined' && typeof indexedDB !== 'undefined'
+      ? initializeFirestore(app, {
+          localCache: persistentLocalCache({
+            tabManager: persistentMultipleTabManager(),
+          }),
+        })
+      : getFirestore(app);
+} catch {
+  db = getFirestore(app);
+}
 
 const IS_EMULATOR = import.meta.env.VITE_USE_FIREBASE_EMULATOR === 'true';
 

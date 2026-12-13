@@ -6,6 +6,7 @@ import { DEFAULT_DEPOSITO_CONFIG, type ConteoFisico, type DepositoConfig } from 
 import type { Producto } from '../types/product';
 import type { Borrador } from '../types/draft';
 import type { CajaLogistica } from '../types/logistics';
+import { DATA_BACKEND, getSupabaseClient } from '../services/supabase/client';
 
 const DISMISSED_KEY = 'afm_dismissed_alerts_v1';
 
@@ -30,6 +31,23 @@ export function useOperations(params: {
 
   useEffect(() => {
     if (!params.enabled) return;
+    if (DATA_BACKEND === 'supabase') {
+      const supabase = getSupabaseClient();
+      supabase.from('deposito_config').select('*').eq('id', 'deposito').single().then(({ data }) => {
+        if (data?.sectores) {
+          setConfig({
+            sectores: data.sectores,
+            diasCajaPendienteAlerta: data.dias_caja_pendiente_alerta ?? 3,
+            diasBorradorAntiguoAlerta: data.dias_borrador_antiguo_alerta ?? 5,
+            stockBajoDefecto: data.stock_bajo_defecto ?? 5,
+          });
+        }
+      });
+      supabase.from('conteos').select('*').order('created_at', { ascending: false }).limit(50).then(({ data }) => {
+        if (data) setCounts(data as any);
+      });
+      return;
+    }
     const u1 = subscribeDepositoConfig(setConfig);
     const u2 = subscribePhysicalCounts(setCounts);
     return () => {

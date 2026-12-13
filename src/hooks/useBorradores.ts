@@ -7,6 +7,7 @@ import {
   processDraftToStock,
 } from '@/services/draftsService';
 import { useAuth } from '@/context/AuthContext';
+import { DATA_BACKEND, getSupabaseClient } from '@/services/supabase/client';
 
 export function useBorradores() {
   const { user } = useAuth();
@@ -22,6 +23,19 @@ export function useBorradores() {
     }
 
     setLoading(true);
+    if (DATA_BACKEND === 'supabase') {
+      const supabase = getSupabaseClient();
+      supabase
+        .from('borradores')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .then(({ data }) => {
+          setDrafts((data || []).map((r: any) => ({ id: r.id, texto: r.texto, procesado: r.procesado, fecha: r.created_at })));
+          setLoading(false);
+        });
+      return;
+    }
+
     const unsubscribe = subscribeDrafts(
       (items) => {
         setDrafts(items);
