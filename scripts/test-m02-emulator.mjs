@@ -196,7 +196,7 @@ async function main() {
     ]);
     assert.equal(status, 200);
 
-    // Ahora con stock 0 sí permite archivar y restaurar
+    // Ahora con stock 0 sí permite archivar, bloquea operar stock sobre archivado y permite restaurar
     assert.equal(
       await req('PATCH', 'productos/p_m02_1', AUTH_TOKEN, {
         nombre: { stringValue: 'Bulón M10' },
@@ -205,6 +205,32 @@ async function main() {
       }),
       200
     );
+    const archivedOp = await commitWrites([
+      {
+        update: {
+          name: docName('productos', 'p_m02_1'),
+          fields: {
+            nombre: { stringValue: 'Bulón M10' },
+            cantidad: { integerValue: '5' },
+            archivado: { booleanValue: true },
+            ultimoMovimientoId: { stringValue: 'op_arch_fail' },
+          },
+        },
+      },
+      {
+        update: {
+          name: docName('movimientos', 'op_arch_fail'),
+          fields: {
+            productoId: { stringValue: 'p_m02_1' },
+            tipo: { stringValue: 'entrada' },
+            cantidad: { integerValue: '5' },
+            stockAnterior: { integerValue: '0' },
+            stockPosterior: { integerValue: '5' },
+          },
+        },
+      },
+    ]);
+    assert.equal(archivedOp.status, 403);
     assert.equal(
       await req('PATCH', 'productos/p_m02_1', AUTH_TOKEN, {
         nombre: { stringValue: 'Bulón M10' },
@@ -213,6 +239,42 @@ async function main() {
       }),
       200
     );
+  });
+
+  await test('BLOQUEA creación de producto con stock inicial sin movimiento y saldos falsificados', async () => {
+    assert.equal(
+      await req('PATCH', 'productos/p_no_mov', AUTH_TOKEN, {
+        nombre: { stringValue: 'Producto Sin Mov' },
+        cantidad: { integerValue: '10' },
+      }),
+      403
+    );
+    // Saldo posterior falsificado (movimiento dice 99 pero producto guarda 10)
+    const fakeBalance = await commitWrites([
+      {
+        update: {
+          name: docName('productos', 'p_m02_1'),
+          fields: {
+            nombre: { stringValue: 'Bulón M10' },
+            cantidad: { integerValue: '10' },
+            ultimoMovimientoId: { stringValue: 'op_fake_1' },
+          },
+        },
+      },
+      {
+        update: {
+          name: docName('movimientos', 'op_fake_1'),
+          fields: {
+            productoId: { stringValue: 'p_m02_1' },
+            tipo: { stringValue: 'entrada' },
+            cantidad: { integerValue: '10' },
+            stockAnterior: { integerValue: '0' },
+            stockPosterior: { integerValue: '99' },
+          },
+        },
+      },
+    ]);
+    assert.equal(fakeBalance.status, 403);
   });
 
   await test('Concurrencia real: dos escrituras simultáneas sobre el mismo borrador (solo una puede marcar procesado)', async () => {

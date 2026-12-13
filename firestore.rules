@@ -91,10 +91,10 @@ service cloud.firestore {
         && (!request.resource.data.keys().hasAny(['stockMinimo']) || isNonNegativeNumber(request.resource.data.stockMinimo))
         // Archivado preventivo: no archivar productos con stock != 0
         && (request.resource.data.get('archivado', false) == false || request.resource.data.cantidad == 0)
-        // Si cambia `cantidad`, exigir movimiento atómico nuevo verificado con getAfter()
+        // Si cambia `cantidad`, prohibir operar sobre producto archivado y exigir movimiento atómico nuevo con getAfter()
         && (
           request.resource.data.cantidad == resource.data.cantidad
-          || hasValidAtomicMovement(productoId)
+          || (resource.data.get('archivado', false) == false && hasValidAtomicMovement(productoId))
         );
 
       // Eliminación física prohibida (usar archivado recuperable)

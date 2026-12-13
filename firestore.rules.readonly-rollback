@@ -1,0 +1,21 @@
+rules_version = '2';
+
+// AFM STOCK — Reglas de Rollback de Emergencia (MODO SOLO LECTURA)
+// Preserva 100% la integridad de las operaciones v2 y el acceso de consulta al inventario,
+// bloqueando temporalmente todas las escrituras ante un incidente grave de transición.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthorizedAccount() {
+      return request.auth != null
+        && request.auth.token.email != null
+        && request.auth.token.email != ''
+        && request.auth.uid in ['nEcubUvkv1fxIcTWEk5qSOICTMX2'];
+    }
+
+    match /productos/{id} { allow read: if isAuthorizedAccount(); allow write: if false; }
+    match /movimientos/{id} { allow read: if isAuthorizedAccount(); allow write: if false; }
+    match /historialEdiciones/{id} { allow read: if isAuthorizedAccount(); allow write: if false; }
+    match /borradores/{id} { allow read: if isAuthorizedAccount(); allow write: if false; }
+    match /{document=**} { allow read, write: if false; }
+  }
+}
