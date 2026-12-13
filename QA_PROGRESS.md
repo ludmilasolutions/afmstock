@@ -199,3 +199,11 @@ Branch: main at f98f3af
 - Tras conservar el título de artículo que utiliza el test existente, Vitest 82/82 y typecheck pasan. Build pasa. Avisos de compilación sobre import mixto del cliente y chunk Firebase permanecen.
 - Commit 74b70802e96985f5f9ae95f6f3ac0cfa01974bc4 en main. Netlify API deploy 6b1edf4c6bc572710b67c554, commit coincidente, ready. HTML y JS 200. El bundle incluye «Ingreso rápido» y no incluye «Ingreso directo». SW servido reporta v28.
 
+
+## 2026-12-13 · Jerarquía de acciones en Inicio
+
+- Decisión visual: mantener «Preparar caja» como acción principal. Reordena mercadería sin tocar existencias y es el flujo seguro para preparar artículos. La entrada que altera existencias se mantiene secundaria.
+- Se renombró la acción secundaria a «Sumar stock ahora». El texto avisa que aumenta existencias inmediatamente y corresponde a mercadería recibida fuera de una caja.
+- Se renombraron las referencias de callback del componente como onQuickStockEntry para quitar «directo» del contrato. Tutorial, ayuda y modo práctica reflejan el efecto inmediato.
+- PASS: typecheck, build, git diff --check, 82/82 Vitest.
+- Publicación pendiente.

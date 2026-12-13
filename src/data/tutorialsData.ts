@@ -52,14 +52,14 @@ export const INTERACTIVE_TUTORIALS: InteractiveTutorial[] = [
   {
     id: 'ingreso-rapido',
     number: 2,
-    title: 'Registrar un ingreso rápido',
+    title: 'Sumar stock por ingreso rápido',
     shortDesc: 'Sumá stock cuando la mercadería ya está físicamente en el depósito.',
     duration: '2 min',
     category: 'Básico',
     steps: [
       {
-        title: 'Cuándo usar Ingreso rápido',
-        body: 'Usá esta opción para sumar al stock mercadería que ya llegó y no pertenece a una caja logística.',
+        title: 'Cuándo usar Sumar stock ahora',
+        body: 'Esta acción aumenta las existencias inmediatamente. Usala para mercadería ya recibida que no pertenece a una caja logística.',
         targetSection: 'movimientos',
         highlightTip: 'Si viene en una caja preparada, registrá la recepción desde Logística.',
       },

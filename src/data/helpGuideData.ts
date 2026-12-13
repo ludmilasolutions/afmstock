@@ -179,9 +179,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: 'entradas-mercaderia',
     category: 'Movimientos y ajustes',
     title: 'Registrar entradas de mercadería',
-    summary: 'Sumá al stock mercadería que ya llegó y no pertenece a una caja logística.',
+    summary: 'El ingreso rápido aumenta las existencias inmediatamente para mercadería que llegó fuera de una caja.',
     steps: [
-      { title: 'Usá "Ingreso rápido"', detail: 'Desde Inicio o desde la pantalla de Movimientos, cuando la mercadería ya llegó y no pertenece a una caja.' },
+      { title: 'Usá "Sumar stock ahora"', detail: 'Desde Inicio o Movimientos. Aumenta el stock inmediatamente y corresponde a mercadería recibida fuera de una caja.' },
       { title: 'Elegí el producto y escribí la cantidad', detail: 'Podés borrar y escribir el número libremente.' },
       { title: 'Agregá una nota opcional y confirmá', detail: 'Por ejemplo: "Remito proveedor 4521".' },
     ],

@@ -31,7 +31,7 @@ interface OperationsHomeViewProps {
   onQuickPrepare: () => void;
   onQuickReceive: () => void;
   onQuickWithdraw: () => void;
-  onQuickDirectEntry: () => void;
+  onQuickStockEntry: () => void;
   onViewProduct: (product: Producto) => void;
   onOpenLearning?: () => void;
   onOpenPractice?: () => void;
@@ -46,7 +46,7 @@ export const OperationsHomeView: React.FC<OperationsHomeViewProps> = ({
   onQuickPrepare,
   onQuickReceive,
   onQuickWithdraw,
-  onQuickDirectEntry,
+  onQuickStockEntry,
   onViewProduct,
   onOpenLearning,
   onOpenPractice,
@@ -276,13 +276,13 @@ export const OperationsHomeView: React.FC<OperationsHomeViewProps> = ({
         </button>
 
         <button
-          onClick={onQuickDirectEntry}
+          onClick={onQuickStockEntry}
           className="p-4 rounded-2xl bg-white border border-slate-200 hover:border-indigo-400 text-left shadow-xs transition-all cursor-pointer"
         >
           <ArrowDownCircle className="w-6 h-6 text-indigo-600 mb-2" />
-          <p className="font-bold text-sm sm:text-base text-slate-900">Ingreso rápido</p>
+          <p className="font-bold text-sm sm:text-base text-slate-900">Sumar stock ahora</p>
           <p className="text-xs text-slate-500 mt-0.5">
-            Para sumar al stock mercadería que ya llegó y no pertenece a una caja.
+            Aumenta el stock inmediatamente. Solo para mercadería recibida fuera de una caja.
           </p>
         </button>
       </div>

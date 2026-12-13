@@ -325,7 +325,7 @@ export const App: React.FC = () => {
     triggerAutoGuide('retirar-varios-productos');
   };
 
-  const handleQuickDirectEntry = () => {
+  const handleQuickStockEntry = () => {
     handleOpenNewMovement('entrada');
     triggerAutoGuide('ingreso-rapido');
   };
@@ -399,7 +399,7 @@ export const App: React.FC = () => {
                   onQuickPrepare={handleQuickPrepare}
                   onQuickReceive={handleQuickReceive}
                   onQuickWithdraw={handleQuickWithdraw}
-                  onQuickDirectEntry={handleQuickDirectEntry}
+                  onQuickStockEntry={handleQuickStockEntry}
                   onViewProduct={handleOpenDetail}
                   onOpenLearning={() => setActiveSection('ayuda')}
                   onOpenPractice={() => setPracticeOpen(true)}
