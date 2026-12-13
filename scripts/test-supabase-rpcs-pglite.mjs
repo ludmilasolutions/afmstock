@@ -18,6 +18,160 @@ const expectError = async (fn, pattern) => {
   if (pattern) assert.match(error.message, pattern);
 };
 
+// Execute the actual RPCs with a client role. Owner access is used only for
+// inspecting persisted rows, building the legacy fixture and injecting a fault.
+async function checkReceiptReversal() {
+  const client = async (sql, params = []) => {
+    await run('set role authenticated');
+    try {
+      return (await value('select public.' + sql + ' as result', params)).result;
+    } finally {
+      await run('reset role');
+    }
+  };
+  const context = id => client('rpc_receipt_context($1)', [id]);
+  const reverse = (op, id, action, reason = 'Prueba') =>
+    client('rpc_revert_box_receipt($1,$2,$3,$4)', [op, id, reason, action]);
+  const create = (ids = ['smart-a']) => client('rpc_create_box($1::jsonb)', [
+    JSON.stringify(ids.map(productoId => ({ productoId, cantidadEsperada: 2 }))),
+  ]);
+  const receive = (box, op, quantities, version = 1) => client(
+    'rpc_receive_box_items($1,$2,$3,$4::jsonb)', [op, box.id, version, JSON.stringify(quantities)]
+  );
+  const snapshot = box => value(`
+    select to_jsonb(c) as box,
+      (select jsonb_object_agg(p.id, p.cantidad) from public.productos p where p.id like 'smart-%') as stocks,
+      (select jsonb_agg(m order by m.id) from public.movimientos m where m.producto_id like 'smart-%') as ledger
+    from public.cajas c where c.id=$1`, [box.id]);
+  const unchanged = async (box, fn, pattern) => {
+    const before = await snapshot(box);
+    await expectError(fn, pattern);
+    assert.deepEqual(await snapshot(box), before, 'failed reversal must preserve box, history, stocks and movements');
+  };
+  for (const id of ['smart-a', 'smart-b']) {
+    await client("rpc_create_product_with_stock($1,$2,$2,$2,'','','',40)", ['create-' + id, id]);
+  }
+  const single = await create();
+  await receive(single, 'smart-partial', { 'smart-a': 1 });
+  const original = 'smart-partial_0';
+  const initial = await snapshot(single);
+  assert.equal(initial.box.estado, 'recibida_parcial');
+  assert.equal(initial.stocks['smart-a'], 41);
+  const preview = await context(original);
+  assert.equal(preview.boxId, single.id);
+  assert.equal(preview.codigo, single.codigo);
+  assert.equal(preview.blockedReason, null);
+
+  const claims = (await value("select current_setting('request.jwt.claims') claims")).claims;
+  await run("select set_config('request.jwt.claims','{}',false)");
+  try {
+    await expectError(() => context(original), /autorizado|permiso/i);
+    await unchanged(single, () => reverse('smart-denied', original, 'cancel'), /autorizado|permiso/i);
+  } finally {
+    await run("select set_config('request.jwt.claims',$1,false)", [claims]);
+  }
+  for (const invalid of [null, 'other']) {
+    await unchanged(single, () => reverse('smart-invalid', original, invalid));
+  }
+  assert.equal(await context('movement-in-1'), null);
+  await unchanged(single, () => reverse('smart-ordinary', 'movement-in-1', 'cancel'));
+  assert.equal((await value("select revertido from public.movimientos where id='movement-in-1'")).revertido, false);
+
+  const reopen = () => reverse('smart-reopen', original, 'leave_pending');
+  assert.equal(await reopen(), 'smart-reopen');
+  const reopened = await snapshot(single);
+  assert.equal(reopened.box.estado, 'preparada');
+  assert.equal(reopened.box.items[0].cantidadRecibida, 0);
+  assert.equal(reopened.stocks['smart-a'], 40);
+  assert.deepEqual(reopened.box.historial_eventos.slice(0, initial.box.historial_eventos.length), initial.box.historial_eventos);
+  assert.ok(reopened.box.historial_eventos.length > initial.box.historial_eventos.length);
+  assert.equal(reopened.ledger.length, initial.ledger.length + 1);
+  assert.equal(reopened.ledger.find(m => m.id === original).revertido_por_id, 'smart-reopen');
+  assert.equal(reopened.ledger.find(m => m.id === 'smart-reopen').movimiento_original_id, original);
+  assert.equal(await reopen(), 'smart-reopen');
+  assert.deepEqual(await snapshot(single), reopened);
+  await unchanged(single, () => reverse('smart-reopen', original, 'cancel'));
+  await unchanged(single, () => reverse('smart-reopen', original, 'leave_pending', 'Otro motivo'));
+  await unchanged(single, () => reverse('smart-twice', original, 'leave_pending'));
+
+  await receive(single, 'smart-complete', { 'smart-a': 2 }, reopened.box.version);
+  const completed = await snapshot(single);
+  assert.equal(completed.box.estado, 'recibida_completa');
+  assert.equal(completed.stocks['smart-a'], 42);
+  assert.equal(await reopen(), 'smart-reopen');
+  assert.deepEqual(await snapshot(single), completed, 'late retry must not affect the newer receipt');
+
+  // Fail after the compensating movement has been inserted. This catches a
+  // cancellation implemented outside the reversal transaction.
+  const cancel = () => reverse('smart-cancel', 'smart-complete_0', 'cancel');
+  await db.exec(`
+    create function public.qa_fail_cancel() returns trigger language plpgsql as $$
+    begin
+      if exists (select 1 from public.movimientos where id='smart-cancel') then
+        raise exception 'qa rollback after compensation';
+      end if;
+      return new;
+    end $$;
+    create trigger qa_cancel after update on public.cajas
+      for each row when (new.estado='cancelada') execute function public.qa_fail_cancel();`);
+  try {
+    await unchanged(single, cancel, /qa rollback after compensation/);
+  } finally {
+    await db.exec('drop trigger qa_cancel on public.cajas; drop function public.qa_fail_cancel();');
+  }
+  assert.equal(await cancel(), 'smart-cancel');
+  const cancelled = await snapshot(single);
+  assert.equal(cancelled.box.estado, 'cancelada');
+  assert.equal(cancelled.box.items[0].cantidadRecibida, 0);
+  assert.equal(cancelled.stocks['smart-a'], 40);
+  assert.equal(cancelled.ledger.length, completed.ledger.length + 1);
+  assert.deepEqual(cancelled.box.historial_eventos.slice(0, completed.box.historial_eventos.length), completed.box.historial_eventos);
+  assert.ok(cancelled.box.historial_eventos.length > completed.box.historial_eventos.length);
+  assert.equal(await cancel(), 'smart-cancel');
+  assert.deepEqual(await snapshot(single), cancelled);
+  await unchanged(single, () => reverse('smart-cancel', 'smart-complete_0', 'leave_pending'));
+  await unchanged(single, () => receive(single, 'smart-closed', { 'smart-a': 1 }, cancelled.box.version));
+
+  const multi = await create(['smart-a', 'smart-b']);
+  await receive(multi, 'smart-multi', { 'smart-a': 2, 'smart-b': 2 });
+  assert.match((await context('smart-multi_0')).blockedReason, /recib|recepc/i);
+  await unchanged(multi, () => reverse('smart-blocked', 'smart-multi_0', 'cancel'), /recib|recepc/i);
+  await reverse('smart-split', 'smart-multi_0', 'leave_pending');
+  const partial = await snapshot(multi);
+  assert.deepEqual(partial.stocks, { 'smart-a': 40, 'smart-b': 42 });
+  assert.equal(partial.box.estado, 'recibida_parcial');
+  assert.deepEqual(partial.box.items.map(item => item.cantidadRecibida), [0, 2]);
+  assert.equal(partial.ledger.find(m => m.id === 'smart-multi_1').revertido, false);
+  await reverse('smart-last', 'smart-multi_1', 'cancel');
+  assert.equal((await snapshot(multi)).box.estado, 'cancelada');
+
+  // Two receipts for the same SKU. The first movement is now only in history.
+  const split = await create();
+  await receive(split, 'smart-first', { 'smart-a': 1 });
+  await receive(split, 'smart-second', { 'smart-a': 1 }, (await snapshot(split)).box.version);
+  await unchanged(split, () => reverse('smart-older', 'smart-first_0', 'cancel'), /recib|recepc/i);
+  await unchanged(split, () => reverse('smart-newer', 'smart-second_0', 'cancel'), /recib|recepc/i);
+  await reverse('smart-older', 'smart-first_0', 'leave_pending');
+  assert.equal((await snapshot(split)).box.items[0].cantidadRecibida, 1);
+  assert.equal((await snapshot(split)).stocks['smart-a'], 41);
+  await reverse('smart-newer', 'smart-second_0', 'cancel');
+
+  const legacy = await create();
+  await receive(legacy, 'smart-legacy', { 'smart-a': 2 });
+  await run("update public.cajas set historial_eventos='[]'::jsonb where id=$1", [legacy.id]);
+  assert.equal((await context('smart-legacy_0')).boxId, legacy.id);
+  await reverse('smart-historic', 'smart-legacy_0', 'leave_pending');
+  assert.equal((await snapshot(legacy)).box.estado, 'preparada');
+  assert.equal((await snapshot(legacy)).stocks['smart-a'], 40);
+
+  const linked = await create();
+  await client("rpc_create_transfer('smart-transfer',$1::text[])", [[linked.id]]);
+  await receive(linked, 'smart-linked', { 'smart-a': 2 });
+  assert.match((await context('smart-linked_0')).blockedReason, /traslado/i);
+  await unchanged(linked, () => reverse('smart-linked-denied', 'smart-linked_0', 'cancel'), /traslado/i);
+  console.log('Smart receipt reversal PASS: authenticated RPCs, context, partial/full, reopen, re-receive, cancel, retries, conflicts, legacy, transfer, authorization and injected rollback.');
+}
+
 try {
   await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
     CREATE SCHEMA auth; CREATE SCHEMA storage;
@@ -195,16 +349,19 @@ try {
   assert.equal((await value(`select cantidad from public.productos where id='p1'`)).cantidad, '154');
   const security = await value(`select prosecdef,proconfig from pg_proc where oid='public.rpc_create_box(jsonb,text,boolean,text)'::regprocedure`);
   assert.equal(security.prosecdef, true); assert.ok(security.proconfig.includes('search_path=""'));
-  const rpcAcl=await run(`select p.proname,has_function_privilege('anon',p.oid,'execute') anon_exec,has_function_privilege('authenticated',p.oid,'execute') auth_exec from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in ('rpc_execute_stock_movement','rpc_create_box','rpc_revert_movement','rpc_receive_box_items','rpc_confirm_multi_withdrawal','rpc_reconcile_count_item','rpc_create_product_with_stock','rpc_merge_products','rpc_cancel_box','rpc_create_transfer','rpc_create_count_session','rpc_save_count_progress','rpc_process_draft_to_stock','rpc_update_product_metadata','rpc_set_product_archived','rpc_update_box','rpc_transition_box','rpc_record_box_print') order by p.proname`);
-  assert.equal(rpcAcl.rows.length,18,'expected eight original RPCs and ten transactional workflow/security RPCs');
+  await checkReceiptReversal();
+  const rpcAcl=await run(`select p.proname,has_function_privilege('anon',p.oid,'execute') anon_exec,has_function_privilege('authenticated',p.oid,'execute') auth_exec from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in ('rpc_execute_stock_movement','rpc_create_box','rpc_revert_movement','rpc_receive_box_items','rpc_confirm_multi_withdrawal','rpc_reconcile_count_item','rpc_create_product_with_stock','rpc_merge_products','rpc_cancel_box','rpc_create_transfer','rpc_create_count_session','rpc_save_count_progress','rpc_process_draft_to_stock','rpc_update_product_metadata','rpc_set_product_archived','rpc_update_box','rpc_transition_box','rpc_record_box_print','rpc_receipt_context','rpc_revert_box_receipt') order by p.proname`);
+  assert.equal(rpcAcl.rows.length,20,'expected 20 business and workflow RPCs');
   for(const row of rpcAcl.rows){assert.equal(row.anon_exec,false,`${row.proname} must reject anon EXECUTE`);assert.equal(row.auth_exec,true,`${row.proname} must permit authenticated EXECUTE`)}
 
   // Replay the proposed C-000001 repair against a disposable exact-case fixture.
   await run(`delete from public.cajas`);
-  await run(`insert into public.productos(id,codigo,nombre,cantidad) values('zs3zdHaKRAtNgSUWiM7P','LC1','Lampara 07w calida',40)`);
-  await run(`insert into public.cajas(id,codigo,estado,items) values('c1-box','C-000001','recibida_completa',$1::jsonb)`,[JSON.stringify([{productoId:'zs3zdHaKRAtNgSUWiM7P',productoNombre:'Lampara 07w calida',cantidadEsperada:2,cantidadRecibida:2}])]);
-  await run(`insert into public.movimientos(id,operation_id,producto_id,producto_nombre,tipo,cantidad,stock_anterior,stock_posterior,nota,revertido,revertido_por_id) values('rec_1797145664169_6d19451c79c7_0','rec_1797145664169_6d19451c79c7_0','zs3zdHaKRAtNgSUWiM7P','Lampara 07w calida','entrada',2,40,42,'Recepción caja C-000001',true,'rev_1797145741398'),('rev_1797145741398','rev_1797145741398','zs3zdHaKRAtNgSUWiM7P','Lampara 07w calida','reversion',2,42,40,'Reversión de movimiento rec_1797145664169_6d19451c79c7_0',false,null)`);
-  const repairPath=path.join(root,'supabase','repairs','C-000001_repair_PROPOSED.sql');
+  await run(`insert into public.productos(id,codigo,nombre,cantidad) values('mock-repaired-product','LC1','Producto de prueba',40)`);
+  await run(`insert into public.cajas(id,codigo,estado,items) values('c1-box','C-000001','recibida_completa',$1::jsonb)`,[JSON.stringify([{productoId:'mock-repaired-product',productoNombre:'Producto de prueba',cantidadEsperada:2,cantidadRecibida:2}])]);
+  await run(`insert into public.movimientos(id,operation_id,producto_id,producto_nombre,tipo,cantidad,stock_anterior,stock_posterior,nota,revertido,revertido_por_id) values('rec_mock_0','rec_mock_0','mock-repaired-product','Producto de prueba','entrada',2,40,42,'Recepción caja C-000001',true,'rev_mock'),('rev_mock','rev_mock','mock-repaired-product','Producto de prueba','reversion',2,42,40,'Reversión de movimiento rec_mock_0',false,null)`);
+  await run("update public.cajas set ultima_recepcion_movimiento_ids=array['rec_mock_0'] where id='c1-box'");
+  await run("update public.movimientos set movimiento_original_id='rec_mock_0' where id='rev_mock'");
+  const repairPath=path.join(root,'scripts','fixtures','repaired-box.sql');
   const repair=fs.readFileSync(repairPath,'utf8').replace(/rollback\s*;/i,'commit;');
   try { await db.exec(repair); } catch (e) { console.error('REPAIR_FIXTURE_ERROR',e.code,e.message.split('\n')[0],e.where); throw e; }
   const repaired=await value(`select estado,items->0->>'cantidadRecibida' recibido from public.cajas where codigo='C-000001'`);
@@ -212,8 +369,27 @@ try {
   const repairMovCount=(await value(`select count(*)::int n from public.movimientos where id like 'rec_%' or id like 'rev_%'`)).n;
   await db.exec(repair);
   assert.equal((await value(`select count(*)::int n from public.movimientos where id like 'rec_%' or id like 'rev_%'`)).n,repairMovCount);
-  assert.equal((await value(`select cantidad from public.productos where id='zs3zdHaKRAtNgSUWiM7P'`)).cantidad,'40');
-  console.log('PGlite isolated RPC checks PASS: all 18 RPC ACLs (anon denied/authenticated granted), box payload limits/canonical fields/idempotence, cancellation, box edit/transition/print, transfer, count lifecycle, draft processing, product edit/archive rules, merge lock/order/missing-primary/idempotence, product creation, entries/exits, box prep, 50-item receipt, multi-withdrawal, reversal/reopen box, reconciliation, full rollback, invalid/negative quantity, unauthorized identity, direct-stock trigger, 100 sequential ops.');
+  assert.equal((await value(`select cantidad from public.productos where id='mock-repaired-product'`)).cantidad,'40');
+  const repairedCancel = () => run("select public.rpc_cancel_box('cancel_c1-box_1','c1-box','Cancelada desde logística')");
+  const ledger = () => value('select jsonb_agg(m order by id) as entries from movimientos m');
+  const preserved = await ledger();
+  await run("update public.movimientos set movimiento_original_id=null where id='rev_mock'");
+  await expectError(repairedCancel, /recibidas/i);
+  await run("update public.movimientos set movimiento_original_id='rec_mock_0' where id='rev_mock'");
+  await run('set role authenticated');
+  await expectError(() => run("update public.cajas set estado='cancelada' where id='c1-box'"), /permission denied/);
+  for (const internal of ['afm_checked_reversal','afm_apply_reversal']) {
+    await expectError(() => run("select public."+internal+"('bad-access','rec_mock_0','','cancel')"), /permission denied/);
+  }
+  assert.equal((await repairedCancel()).rows[0].rpc_cancel_box.estado,'cancelada');
+  assert.equal((await repairedCancel()).rows[0].rpc_cancel_box.idempotent,true);
+  await run('reset role');
+  assert.deepEqual(await ledger(),preserved);
+  assert.equal((await value("select cantidad from public.productos where id='mock-repaired-product'")).cantidad,'40');
+  assert.deepEqual(await value("select estado,ultima_recepcion_movimiento_ids ids,jsonb_array_length(historial_eventos) n from cajas where id='c1-box'"),
+    {estado:'cancelada', ids:['rec_mock_0'], n:2});
+  console.log('Historical cancellation PASS: rejected broken linkage, accepted compensated IDs, no ledger or stock change.');
+  console.log('PGlite isolated RPC checks PASS: all 20 RPC ACLs (anon denied/authenticated granted), box payload limits/canonical fields/idempotence, cancellation, box edit/transition/print, transfer, count lifecycle, draft processing, product edit/archive rules, merge lock/order/missing-primary/idempotence, product creation, entries/exits, box prep, 50-item receipt, multi-withdrawal, reversal/reopen box, reconciliation, full rollback, invalid/negative quantity, unauthorized identity, direct-stock trigger, 100 sequential ops.');
   console.log('C-000001 exact synthetic repair PASS: box reopens, stock remains 40, movements retained, second run adds no movement.');
   console.log('LIMIT: no concurrent sessions, Supabase Auth/RLS-over-HTTP, Storage, or Realtime tested.');
 } finally { await db.close(); }

@@ -19,6 +19,7 @@ import { ProductQuickAdjustModal } from '@/components/products/ProductQuickAdjus
 import { ProductHistoryModal } from '@/components/products/ProductHistoryModal';
 import { ProductDetailModal } from '@/components/products/ProductDetailModal';
 import { MovementFormModal } from '@/components/movements/MovementFormModal';
+import { RevertChoiceModal } from '@/components/movements/RevertChoiceModal';
 import { ConfirmModal } from '@/components/common/ConfirmModal';
 import { Spinner } from '@/components/common/Spinner';
 import { InteractiveTourOverlay } from '@/components/learning/InteractiveTourOverlay';
@@ -103,6 +104,7 @@ export const App: React.FC = () => {
 
   const {
     boxes,
+    refreshSupabaseLogistics,
     transfers,
     withdrawals,
     createBox,
@@ -184,9 +186,7 @@ export const App: React.FC = () => {
   const [productToArchive, setProductToArchive] = useState<Producto | null>(null);
   const [archiveLoading, setArchiveLoading] = useState(false);
 
-  const [confirmRevertOpen, setConfirmRevertOpen] = useState(false);
   const [movementToRevert, setMovementToRevert] = useState<Movimiento | null>(null);
-  const [revertLoading, setRevertLoading] = useState(false);
 
   // Filtro de bajo stock activado desde Dashboard
   const [filterStockLevel, setFilterStockLevel] = useState<'all' | 'low' | 'critical'>('all');
@@ -281,26 +281,6 @@ export const App: React.FC = () => {
       showToast(`Producto "${p.nombre}" restaurado al inventario activo`, 'success');
     } catch (err: any) {
       showToast(err.message || 'No se pudo restaurar el producto', 'error');
-    }
-  };
-
-  const handlePromptRevertMovement = (m: Movimiento) => {
-    setMovementToRevert(m);
-    setConfirmRevertOpen(true);
-  };
-
-  const handleExecuteRevertMovement = async () => {
-    if (!movementToRevert) return;
-    try {
-      setRevertLoading(true);
-      await revertMovement(movementToRevert);
-      showToast('Movimiento revertido y stock restablecido correctamente', 'success');
-      setConfirmRevertOpen(false);
-      setMovementToRevert(null);
-    } catch (err: any) {
-      showToast(err.message || 'Error al revertir movimiento', 'error');
-    } finally {
-      setRevertLoading(false);
     }
   };
 
@@ -478,7 +458,7 @@ export const App: React.FC = () => {
                   <MovementsView
                     movements={movements}
                     onOpenNewMovement={() => handleOpenNewMovement('entrada')}
-                    onRevertMovement={handlePromptRevertMovement}
+                    onRevertMovement={setMovementToRevert}
                   />
                   {hasMoreMovements && (
                     <div className="flex justify-center pt-2">
@@ -657,22 +637,21 @@ export const App: React.FC = () => {
         onConfirm={handleExecuteArchiveProduct}
         onCancel={() => setConfirmArchiveOpen(false)}
       />
-
-      {/* Confirmación Revertir Movimiento */}
-      <ConfirmModal
-        isOpen={confirmRevertOpen}
-        title="¿Revertir este movimiento?"
-        message={`Se creará un movimiento compensatorio (sin borrar el historial original) que ${
-          movementToRevert?.tipo === 'entrada' || movementToRevert?.tipo === 'ajuste_positivo'
-            ? `restará ${movementToRevert?.cantidad} unidades del stock de "${movementToRevert?.productoNombre}".`
-            : `devolverá ${movementToRevert?.cantidad} unidades al stock de "${movementToRevert?.productoNombre}".`
-        }`}
-        confirmLabel="Confirmar Reversión"
-        variant="warning"
-        loading={revertLoading}
-        onConfirm={handleExecuteRevertMovement}
-        onCancel={() => setConfirmRevertOpen(false)}
-      />
+      {movementToRevert && (
+        <RevertChoiceModal
+          key={movementToRevert.id}
+          movement={movementToRevert}
+          onSubmit={async (operationId, action) => {
+            await revertMovement(movementToRevert, undefined, operationId, action);
+            showToast(action === 'cancel' ? 'Movimiento revertido y caja cancelada'
+              : action ? 'Movimiento revertido. La caja quedó pendiente.' : 'Movimiento revertido correctamente', 'success');
+            if (action) {
+              refreshSupabaseLogistics().catch(() => showToast('Actualizá la pantalla para ver la caja.', 'error'));
+            }
+          }}
+          onClose={() => setMovementToRevert(null)}
+        />
+      )}
       {/* Asistente interactivo de tutoriales */}
       <InteractiveTourOverlay
         tutorial={activeTutorial}

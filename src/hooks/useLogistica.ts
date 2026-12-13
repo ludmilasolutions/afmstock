@@ -256,6 +256,7 @@ export function useLogistica() {
 
   return {
     boxes,
+    refreshSupabaseLogistics,
     transfers,
     withdrawals,
     loading,

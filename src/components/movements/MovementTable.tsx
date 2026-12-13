@@ -29,7 +29,7 @@ export const MovementTable: React.FC<MovementTableProps> = ({ movements, onRever
               const isEntrada = m.tipo === 'entrada' || m.tipo === 'ajuste_positivo';
               const isCreacion = m.tipo === 'creacion';
               const isReversion = m.tipo === 'reversion';
-              const canRevert = !isCreacion && !isReversion && !m.revertido;
+              const canRevert = !isCreacion && !isReversion && m.tipo !== 'unificacion' && !m.revertido;
 
               return (
                 <tr key={m.id} className={`hover:bg-indigo-50/30 transition-colors ${m.revertido ? 'opacity-65' : ''}`}>

@@ -12,6 +12,7 @@ import {
   fetchSupabaseMovements,
   executeSupabaseStockMovement,
   revertSupabaseMovement,
+  type ReceiptAction,
 } from '@/services/supabase/inventorySupabaseService';
 import { useAuth } from '@/context/AuthContext';
 
@@ -109,15 +110,21 @@ export function useMovimientos() {
   );
 
   const revert = useCallback(
-    async (movement: Movimiento, motivo?: string, operationId?: string) => {
+    async (movement: Movimiento, motivo?: string, operationId?: string, boxAction?: ReceiptAction) => {
       const email = user?.email || 'ferreteriacarnevale@gmail.com';
       if (DATA_BACKEND === 'supabase') {
-        return await revertSupabaseMovement({
-          operationId: operationId || `rev_${Date.now()}`,
+        const result = await revertSupabaseMovement({
+          operationId: operationId || crypto.randomUUID(),
           movimientoId: movement.id,
           motivo,
           usuario: email,
+          boxAction,
         });
+        setRecentMovements(current => current.map(item => item.id === movement.id
+          ? { ...item, revertido: true, revertidoPorId: result } : item));
+        // A failed refresh must not turn a committed reversal into a failed write.
+        fetchSupabaseMovements(250).then(setRecentMovements).catch(setError);
+        return result;
       }
       return await revertMovement(movement, undefined, motivo, email, operationId);
     },

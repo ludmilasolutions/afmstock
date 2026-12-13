@@ -274,21 +274,38 @@ export async function recordSupabaseBoxPrint(boxId: string, version: number) {
   if (error) throw new Error('No se pudo registrar la solicitud de impresión.');
 }
 
+export type ReceiptAction = 'leave_pending' | 'cancel';
+export type ReceiptContext = { boxId: string; codigo: string; blockedReason: string | null };
+
+export async function getReceiptContext(movementId: string): Promise<ReceiptContext | null> {
+  const { data, error } = await getSupabaseClient().rpc('rpc_receipt_context', { p_movimiento_id: movementId });
+  if (error) throw new Error(error.message || 'No se pudo verificar la caja.');
+  if (data === null) return null;
+  if (!data?.boxId || !data.codigo || !(data.blockedReason === null || typeof data.blockedReason === 'string')) {
+    throw new Error('No se pudo verificar la relación entre la caja y el movimiento.');
+  }
+  return data;
+}
+
 export async function revertSupabaseMovement(params: {
   operationId: string;
   movimientoId: string;
   motivo?: string;
   usuario?: string;
+  boxAction?: ReceiptAction;
 }): Promise<string> {
   const supabase = getSupabaseClient();
-  const { data, error } = await supabase.rpc('rpc_revert_movement', {
+  const args = {
     p_operation_id: params.operationId,
     p_movimiento_id: params.movimientoId,
     p_motivo: params.motivo || '',
-    p_usuario: params.usuario || 'ferreteriacarnevale@gmail.com',
-  });
+  };
+  const { data, error } = params.boxAction
+    ? await supabase.rpc('rpc_revert_box_receipt', { ...args, p_box_action: params.boxAction })
+    : await supabase.rpc('rpc_revert_movement', args);
   if (error) throw new Error(error.message);
-  return String(data || params.operationId);
+  if (data !== params.operationId) throw new Error('No se pudo confirmar la reversión. Actualizá el historial.');
+  return data;
 }
 
 export async function receiveSupabaseBoxItems(params: {
