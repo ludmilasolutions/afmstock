@@ -7,6 +7,12 @@ import {
   recordMovement,
   revertMovement,
 } from '@/services/movementsService';
+import { DATA_BACKEND } from '@/services/supabase/client';
+import {
+  fetchSupabaseMovements,
+  executeSupabaseStockMovement,
+  revertSupabaseMovement,
+} from '@/services/supabase/inventorySupabaseService';
 import { useAuth } from '@/context/AuthContext';
 
 export function useMovimientos() {
@@ -30,6 +36,20 @@ export function useMovimientos() {
     }
 
     setLoading(true);
+    if (DATA_BACKEND === 'supabase') {
+      fetchSupabaseMovements(250)
+        .then((items) => {
+          setRecentMovements(items);
+          setHasMore(items.length >= 250);
+          setLoading(false);
+        })
+        .catch((err) => {
+          setError(err);
+          setLoading(false);
+        });
+      return;
+    }
+
     const unsubscribe = subscribeMovements(
       (items, lastDoc) => {
         setRecentMovements(items);
@@ -73,6 +93,16 @@ export function useMovimientos() {
   const addMovement = useCallback(
     async (input: MovimientoInput) => {
       const email = user?.email || 'ferreteriacarnevale@gmail.com';
+      if (DATA_BACKEND === 'supabase') {
+        return await executeSupabaseStockMovement({
+          operationId: input.operationId || `mov_${Date.now()}`,
+          productoId: input.productoId,
+          tipo: input.tipo,
+          cantidad: input.cantidad,
+          nota: input.nota,
+          usuario: email,
+        });
+      }
       return await recordMovement(input, email);
     },
     [user]
@@ -81,6 +111,14 @@ export function useMovimientos() {
   const revert = useCallback(
     async (movement: Movimiento, motivo?: string, operationId?: string) => {
       const email = user?.email || 'ferreteriacarnevale@gmail.com';
+      if (DATA_BACKEND === 'supabase') {
+        return await revertSupabaseMovement({
+          operationId: operationId || `rev_${Date.now()}`,
+          movimientoId: movement.id,
+          motivo,
+          usuario: email,
+        });
+      }
       return await revertMovement(movement, undefined, motivo, email, operationId);
     },
     [user]

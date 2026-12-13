@@ -10,6 +10,11 @@ import {
   mergeProducts,
 } from '@/services/productsService';
 import { MergeProductsParams } from '@/services/inventoryTransactionService';
+import { DATA_BACKEND } from '@/services/supabase/client';
+import {
+  subscribeSupabaseProducts,
+  executeSupabaseStockMovement,
+} from '@/services/supabase/inventorySupabaseService';
 import { useAuth } from '@/context/AuthContext';
 
 export function useProductos() {
@@ -26,6 +31,14 @@ export function useProductos() {
     }
 
     setLoading(true);
+    if (DATA_BACKEND === 'supabase') {
+      const unsubscribe = subscribeSupabaseProducts((items) => {
+        setProducts(items);
+        setLoading(false);
+      });
+      return () => unsubscribe();
+    }
+
     const unsubscribe = subscribeProducts(
       (items) => {
         setProducts(items);
@@ -59,9 +72,23 @@ export function useProductos() {
   const adjustStock = useCallback(
     async (productId: string, newStock: number, motivo: string, operationId?: string) => {
       const email = user?.email || 'ferreteriacarnevale@gmail.com';
+      if (DATA_BACKEND === 'supabase') {
+        const current = products.find((p) => p.id === productId);
+        const diff = newStock - (current?.cantidad ?? 0);
+        if (diff === 0) return;
+        await executeSupabaseStockMovement({
+          operationId: operationId || `adj_${Date.now()}`,
+          productoId: productId,
+          tipo: diff > 0 ? 'ajuste_positivo' : 'ajuste_negativo',
+          cantidad: Math.abs(diff),
+          nota: motivo,
+          usuario: email,
+        });
+        return;
+      }
       return await adjustProductStock(productId, newStock, motivo, email, undefined, operationId);
     },
-    [user]
+    [user, products]
   );
 
   const archive = useCallback(
