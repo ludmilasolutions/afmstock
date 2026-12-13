@@ -65,7 +65,7 @@ export function practiceEntry(state: PracticeState, productId: string, qty: numb
     nextMovSeq: state.nextMovSeq + 1,
     products: state.products.map((p) => (p.id === productId ? { ...p, cantidad: p.cantidad + qty } : p)),
     movements: [
-      { id: movId, tipo: 'entrada', productoId: prod.id, productoNombre: `${prod.nombre} (${prod.marca})`, cantidad: qty, nota: 'Entrada directa (práctica)' },
+      { id: movId, tipo: 'entrada', productoId: prod.id, productoNombre: `${prod.nombre} (${prod.marca})`, cantidad: qty, nota: 'Ingreso rápido (práctica)' },
       ...state.movements,
     ],
   };

@@ -115,11 +115,11 @@ export const PracticeSandboxModal: React.FC<PracticeSandboxModalProps> = ({ isOp
 
             <div className="flex flex-wrap gap-2">
               <button
-                onClick={() => runAction(() => practiceEntry(state, selectedProdId, numQty), 'Entrada directa simulada registrada (+stock).')}
+                onClick={() => runAction(() => practiceEntry(state, selectedProdId, numQty), 'Ingreso rápido simulado registrado (+stock).')}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700"
               >
                 <ArrowDownCircle className="w-4 h-4" />
-                Entrada directa
+                Ingreso rápido
               </button>
               <button
                 onClick={() => runAction(() => practiceExit(state, selectedProdId, numQty), 'Salida física simulada registrada (-stock).')}

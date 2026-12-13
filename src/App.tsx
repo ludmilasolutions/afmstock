@@ -327,7 +327,7 @@ export const App: React.FC = () => {
 
   const handleQuickDirectEntry = () => {
     handleOpenNewMovement('entrada');
-    triggerAutoGuide('entrada-directa');
+    triggerAutoGuide('ingreso-rapido');
   };
 
   const sectionTitles: Record<NavSection, string> = {
@@ -357,7 +357,6 @@ export const App: React.FC = () => {
           setActiveSection(s);
           if (s === 'productos') setFilterStockLevel('all');
         }}
-        onQuickPrepare={handleQuickPrepare}
         onQuickReceive={handleQuickReceive}
         onQuickWithdraw={handleQuickWithdraw}
         pendingBoxesCount={pendingBoxesCount}

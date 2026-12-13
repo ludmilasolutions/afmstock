@@ -2,7 +2,6 @@ import React from 'react';
 import {
   Package,
   Home,
-  PackagePlus,
   Truck,
   ArrowUpCircle,
   Boxes,
@@ -29,7 +28,6 @@ export type NavSection =
 interface SidebarProps {
   activeSection: NavSection;
   onNavigate: (section: NavSection) => void;
-  onQuickPrepare?: () => void;
   onQuickReceive?: () => void;
   onQuickWithdraw?: () => void;
   pendingBoxesCount?: number;
@@ -41,7 +39,6 @@ interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({
   activeSection,
   onNavigate,
-  onQuickPrepare,
   onQuickReceive,
   onQuickWithdraw,
   pendingBoxesCount = 0,
@@ -81,14 +78,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
         >
           <Home className="w-4 h-4" />
           <span>Inicio</span>
-        </button>
-
-        <button
-          onClick={() => (onQuickPrepare ? onQuickPrepare() : onNavigate('logistica'))}
-          className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-900 transition-all cursor-pointer"
-        >
-          <PackagePlus className="w-4 h-4 text-indigo-400" />
-          <span>Preparar</span>
         </button>
 
         <button

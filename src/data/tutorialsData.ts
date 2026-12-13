@@ -50,18 +50,18 @@ export const INTERACTIVE_TUTORIALS: InteractiveTutorial[] = [
     ],
   },
   {
-    id: 'entrada-directa',
+    id: 'ingreso-rapido',
     number: 2,
-    title: 'Ingresar mercadería directamente',
+    title: 'Registrar un ingreso rápido',
     shortDesc: 'Sumá stock cuando la mercadería ya está físicamente en el depósito.',
     duration: '2 min',
     category: 'Básico',
     steps: [
       {
-        title: 'Cuándo usar Entrada directa',
-        body: 'Usá esta opción únicamente si la mercadería ya está físicamente en el depósito y NO pertenece a una caja pendiente.',
+        title: 'Cuándo usar Ingreso rápido',
+        body: 'Usá esta opción para sumar al stock mercadería que ya llegó y no pertenece a una caja logística.',
         targetSection: 'movimientos',
-        highlightTip: 'Si viene en una caja preparada desde la ferretería, usá "Recibir mercadería" en Logística.',
+        highlightTip: 'Si viene en una caja preparada, registrá la recepción desde Logística.',
       },
       {
         title: 'Buscá el producto y verificá su marca',
