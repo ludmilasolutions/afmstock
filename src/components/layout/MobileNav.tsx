@@ -1,19 +1,20 @@
 import React from 'react';
 import { NavSection } from './Sidebar';
-import { LayoutDashboard, Boxes, ArrowLeftRight, StickyNote, HelpCircle, Truck } from 'lucide-react';
+import { LayoutDashboard, Boxes, Truck, ClipboardCheck, Bell } from 'lucide-react';
 
 interface MobileNavProps {
   activeSection: NavSection;
   onNavigate: (section: NavSection) => void;
   lowStockCount?: number;
   draftsCount?: number;
+  alertsCount?: number;
 }
 
 export const MobileNav: React.FC<MobileNavProps> = ({
   activeSection,
   onNavigate,
   lowStockCount = 0,
-  draftsCount = 0,
+  alertsCount = 0,
 }) => {
   const items = [
     { id: 'inicio' as NavSection, label: 'Inicio', icon: <LayoutDashboard className="w-5 h-5" /> },
@@ -22,19 +23,16 @@ export const MobileNav: React.FC<MobileNavProps> = ({
       label: 'Stock',
       icon: <Boxes className="w-5 h-5" />,
       badge: lowStockCount > 0 ? lowStockCount : undefined,
+      badgeBg: 'bg-amber-500',
     },
     { id: 'logistica' as NavSection, label: 'Logística', icon: <Truck className="w-5 h-5" /> },
-    { id: 'movimientos' as NavSection, label: 'Movs', icon: <ArrowLeftRight className="w-5 h-5" /> },
+    { id: 'conteos' as NavSection, label: 'Conteos', icon: <ClipboardCheck className="w-5 h-5" /> },
     {
-      id: 'notas' as NavSection,
-      label: 'Notas',
-      icon: <StickyNote className="w-5 h-5" />,
-      badge: draftsCount > 0 ? draftsCount : undefined,
-    },
-    {
-      id: 'ayuda' as NavSection,
-      label: 'Ayuda',
-      icon: <HelpCircle className="w-5 h-5" />,
+      id: 'alertas' as NavSection,
+      label: 'Alertas',
+      icon: <Bell className="w-5 h-5" />,
+      badge: alertsCount > 0 ? alertsCount : undefined,
+      badgeBg: 'bg-rose-500',
     },
   ];
 
@@ -54,8 +52,10 @@ export const MobileNav: React.FC<MobileNavProps> = ({
             <div className="relative">
               {item.icon}
               {item.badge !== undefined && (
-                <span className="absolute -top-1 -right-2.5 bg-amber-500 text-white font-mono font-bold text-[9px] w-4 h-4 rounded-full flex items-center justify-center shadow-xs">
-                  {item.badge}
+                <span
+                  className={`absolute -top-1 -right-2.5 ${item.badgeBg} text-white font-mono font-bold text-[9px] min-w-[16px] h-4 px-1 rounded-full flex items-center justify-center shadow-xs`}
+                >
+                  {item.badge > 99 ? '99+' : item.badge}
                 </span>
               )}
             </div>

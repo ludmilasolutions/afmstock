@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, Suspense, lazy } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useProductos } from '@/hooks/useProductos';
 import { useMovimientos } from '@/hooks/useMovimientos';
 import { useBorradores } from '@/hooks/useBorradores';
 import { useLogistica } from '@/hooks/useLogistica';
+import { useOperations } from '@/hooks/useOperations';
 import { useToast } from '@/context/ToastContext';
 import { Producto, ProductoInput } from '@/types/product';
 import { Movimiento } from '@/types/movement';
@@ -11,12 +12,7 @@ import { LoginPage } from '@/components/auth/LoginPage';
 import { Header } from '@/components/layout/Header';
 import { Sidebar, NavSection } from '@/components/layout/Sidebar';
 import { MobileNav } from '@/components/layout/MobileNav';
-import { DashboardView } from '@/pages/DashboardView';
 import { ProductsView } from '@/pages/ProductsView';
-import { MovementsView } from '@/pages/MovementsView';
-import { LogisticsView } from '@/pages/LogisticsView';
-import { DuplicatesView } from '@/pages/DuplicatesView';
-import { HelpGuideView } from '@/pages/HelpGuideView';
 import { QuickNotesPanel } from '@/components/notes/QuickNotesPanel';
 import { ProductFormModal } from '@/components/products/ProductFormModal';
 import { ProductQuickAdjustModal } from '@/components/products/ProductQuickAdjustModal';
@@ -26,6 +22,38 @@ import { MovementFormModal } from '@/components/movements/MovementFormModal';
 import { ConfirmModal } from '@/components/common/ConfirmModal';
 import { Spinner } from '@/components/common/Spinner';
 import { Plus, WifiOff } from 'lucide-react';
+
+// Code splitting por módulo (Fase D — Optimización de bundle)
+const OperationsHomeView = lazy(() =>
+  import('@/pages/OperationsHomeView').then((m) => ({ default: m.OperationsHomeView }))
+);
+const MovementsView = lazy(() =>
+  import('@/pages/MovementsView').then((m) => ({ default: m.MovementsView }))
+);
+const LogisticsView = lazy(() =>
+  import('@/pages/LogisticsView').then((m) => ({ default: m.LogisticsView }))
+);
+const DuplicatesView = lazy(() =>
+  import('@/pages/DuplicatesView').then((m) => ({ default: m.DuplicatesView }))
+);
+const HelpGuideView = lazy(() =>
+  import('@/pages/HelpGuideView').then((m) => ({ default: m.HelpGuideView }))
+);
+const SectorsView = lazy(() =>
+  import('@/pages/SectorsView').then((m) => ({ default: m.SectorsView }))
+);
+const AlertsView = lazy(() =>
+  import('@/pages/AlertsView').then((m) => ({ default: m.AlertsView }))
+);
+const PhysicalCountView = lazy(() =>
+  import('@/pages/PhysicalCountView').then((m) => ({ default: m.PhysicalCountView }))
+);
+const QualityCenterView = lazy(() =>
+  import('@/pages/QualityCenterView').then((m) => ({ default: m.QualityCenterView }))
+);
+const StatisticsView = lazy(() =>
+  import('@/pages/StatisticsView').then((m) => ({ default: m.StatisticsView }))
+);
 
 export const App: React.FC = () => {
   const { user, loading: authLoading } = useAuth();
@@ -69,6 +97,37 @@ export const App: React.FC = () => {
     receiveBoxItems,
     confirmMultiWithdrawal,
   } = useLogistica();
+
+  const {
+    config: depositoConfig,
+    counts: physicalCounts,
+    activeAlerts,
+    dismissAlert,
+    restoreAllAlerts,
+  } = useOperations({
+    enabled: Boolean(user),
+    products,
+    boxes,
+    drafts,
+  });
+
+  const navigateFriendly = (section: string) => {
+    const map: Record<string, NavSection> = {
+      dashboard: 'inicio',
+      products: 'productos',
+      sectors: 'sectores',
+      duplicates: 'duplicados',
+      quality: 'calidad',
+      logistics: 'logistica',
+      movements: 'movimientos',
+      counts: 'conteos',
+      alerts: 'alertas',
+      stats: 'estadisticas',
+      drafts: 'notas',
+      help: 'ayuda',
+    };
+    setActiveSection(map[section] || (section as NavSection));
+  };
 
   const [activeSection, setActiveSection] = useState<NavSection>('inicio');
   const [qrBoxCode, setQrBoxCode] = useState<string | null>(null);
@@ -236,12 +295,17 @@ export const App: React.FC = () => {
   };
 
   const sectionTitles: Record<NavSection, string> = {
-    inicio: 'Control de Depósito',
+    inicio: 'Centro de Operaciones',
     productos: 'Existencias e Inventario',
+    sectores: 'Sectores del Depósito',
+    duplicados: 'Centro de Productos Duplicados',
+    calidad: 'Calidad del Inventario',
     logistica: 'Logística de Cajas y Retiros',
     movimientos: 'Historial de Movimientos',
+    conteos: 'Conteo Físico y Conciliación',
+    alertas: 'Alertas Operativas',
+    estadisticas: 'Estadísticas y Reportes',
     notas: 'Recordatorios y Notas Rápidas',
-    duplicados: 'Centro de Productos Duplicados',
     ayuda: 'Ayuda y Guía de Uso',
   };
 
@@ -258,6 +322,7 @@ export const App: React.FC = () => {
         }}
         lowStockCount={lowStockCount}
         draftsCount={pendingDraftsCount}
+        alertsCount={activeAlerts.length}
       />
 
       {/* Main Container */}
@@ -277,20 +342,20 @@ export const App: React.FC = () => {
               <Spinner text="Sincronizando inventario con Firebase..." />
             </div>
           ) : (
-            <>
+            <Suspense
+              fallback={
+                <div className="py-20 flex items-center justify-center">
+                  <Spinner text="Cargando módulo..." />
+                </div>
+              }
+            >
               {activeSection === 'inicio' && (
-                <DashboardView
-                  products={activeProducts}
-                  movements={movements}
-                  drafts={drafts}
-                  onNavigate={setActiveSection}
-                  onOpenMovementModal={(t) => handleOpenNewMovement(t)}
-                  onOpenProductModal={handleOpenNewProduct}
-                  onRevertMovement={handlePromptRevertMovement}
-                  onFilterLowStock={() => {
-                    setFilterStockLevel('low');
-                    setActiveSection('productos');
-                  }}
+                <OperationsHomeView
+                  products={products}
+                  boxes={boxes}
+                  counts={physicalCounts}
+                  alerts={activeAlerts}
+                  onNavigate={navigateFriendly}
                 />
               )}
 
@@ -356,8 +421,50 @@ export const App: React.FC = () => {
                 />
               )}
 
+              {activeSection === 'sectores' && (
+                <SectorsView products={products} config={depositoConfig} />
+              )}
+
+              {activeSection === 'calidad' && (
+                <QualityCenterView
+                  products={products}
+                  movements={movements}
+                  history={[]}
+                  onNavigate={navigateFriendly}
+                />
+              )}
+
+              {activeSection === 'conteos' && (
+                <PhysicalCountView
+                  products={products}
+                  movements={movements}
+                  counts={physicalCounts}
+                  config={depositoConfig}
+                />
+              )}
+
+              {activeSection === 'alertas' && (
+                <AlertsView
+                  alerts={activeAlerts}
+                  onNavigate={navigateFriendly}
+                  onDismiss={dismissAlert}
+                  onRestoreAll={restoreAllAlerts}
+                />
+              )}
+
+              {activeSection === 'estadisticas' && (
+                <StatisticsView
+                  products={products}
+                  movements={movements}
+                  boxes={boxes}
+                  withdrawals={withdrawals}
+                  counts={physicalCounts}
+                  config={depositoConfig}
+                />
+              )}
+
               {activeSection === 'ayuda' && <HelpGuideView />}
-            </>
+            </Suspense>
           )}
         </main>
       </div>
@@ -387,6 +494,7 @@ export const App: React.FC = () => {
         }}
         lowStockCount={lowStockCount}
         draftsCount={pendingDraftsCount}
+        alertsCount={activeAlerts.length}
       />
 
       {/* Modales de Producto */}

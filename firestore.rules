@@ -225,6 +225,27 @@ service cloud.firestore {
     }
 
     // =========================================================================
+    // CONFIGURACIÓN DE DEPÓSITO Y CONTEOS FÍSICOS (Mega Misión Final)
+    // =========================================================================
+    match /configuracion/{configId} {
+      allow read, create, update: if isAuthorizedAccount();
+      allow delete: if false;
+    }
+
+    match /conteos/{conteoId} {
+      allow read: if isAuthorizedAccount();
+      allow create: if isAuthorizedAccount()
+        && request.resource.data.keys().hasAll(['codigo', 'alcance', 'estado', 'items'])
+        && request.resource.data.codigo is string
+        && request.resource.data.items is list
+        && request.resource.data.items.size() > 0;
+      allow update: if isAuthorizedAccount()
+        && request.resource.data.codigo == resource.data.codigo
+        && resource.data.estado != 'cancelado';
+      allow delete: if false;
+    }
+
+    // =========================================================================
     // COLECCIÓN: usuarios (Bloqueada al cliente)
     // =========================================================================
     match /usuarios/{userId} {
