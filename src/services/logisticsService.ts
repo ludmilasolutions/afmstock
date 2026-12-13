@@ -530,97 +530,111 @@ export async function confirmMultiWithdrawal(
   firestoreInstance: Firestore = db
 ): Promise<{ id: string; codigo: string }> {
   if (!params.items.length) throw new Error('Agregá al menos un producto al retiro.');
-  if (params.items.length > MAX_ITEMS_PER_ATOMIC_OP) {
-    throw new Error(`Máximo ${MAX_ITEMS_PER_ATOMIC_OP} productos por retiro atómico.`);
+  if (params.items.length > MAX_ITEMS_PER_BOX) {
+    throw new Error(`Máximo ${MAX_ITEMS_PER_BOX} productos por retiro.`);
   }
 
-  const opId = params.operationId?.trim() || generateOperationId('ret');
-  const counterRef = doc(firestoreInstance, 'contadores', 'logistica');
-  const retiroRef = doc(firestoreInstance, 'retiros', opId);
+  const baseOpId = params.operationId?.trim() || generateOperationId('ret');
+  const chunks: RetiroItem[][] = [];
+  for (let i = 0; i < params.items.length; i += MAX_ITEMS_PER_ATOMIC_OP) {
+    chunks.push(params.items.slice(i, i + MAX_ITEMS_PER_ATOMIC_OP));
+  }
 
-  return await runTransaction(firestoreInstance, async (transaction) => {
-    const [counterDoc, existingRetiro] = await Promise.all([
-      transaction.get(counterRef),
-      transaction.get(retiroRef),
-    ]);
+  let firstResult: { id: string; codigo: string } | null = null;
 
-    if (existingRetiro.exists()) {
-      return { id: opId, codigo: String(existingRetiro.data().codigo || opId) };
-    }
+  for (let chunkIdx = 0; chunkIdx < chunks.length; chunkIdx++) {
+    const chunkItems = chunks[chunkIdx];
+    const opId = chunks.length === 1 ? baseOpId : `${baseOpId}_b${chunkIdx}`;
+    const counterRef = doc(firestoreInstance, 'contadores', 'logistica');
+    const retiroRef = doc(firestoreInstance, 'retiros', opId);
 
-    const prodRefs = params.items.map((i) => doc(firestoreInstance, 'productos', i.productoId));
-    const prodDocs = await Promise.all(prodRefs.map((r) => transaction.get(r)));
+    const res = await runTransaction(firestoreInstance, async (transaction) => {
+      const [counterDoc, existingRetiro] = await Promise.all([
+        transaction.get(counterRef),
+        transaction.get(retiroRef),
+      ]);
 
-    // Validar TODOS los productos antes de escribir ninguno
-    const nextSeq = (counterDoc.exists() ? Number(counterDoc.data().retiroSeq || 0) : 0) + 1;
-    const codigo = formatSeqCode('R', nextSeq);
-    const movIds: string[] = [];
-
-    const validated = params.items.map((item, idx) => {
-      if (item.cantidad <= 0) throw new Error(`Cantidad inválida para "${item.productoNombre}".`);
-      const pDoc = prodDocs[idx];
-      if (!pDoc.exists()) throw new Error(`El producto "${item.productoNombre}" no existe.`);
-      const pData = pDoc.data();
-      if (pData.archivado === true || pData.unificadoEnId) {
-        throw new Error(`"${item.productoNombre}" está archivado o unificado y no puede retirarse.`);
+      if (existingRetiro.exists()) {
+        return { id: opId, codigo: String(existingRetiro.data().codigo || opId) };
       }
-      const stockActual = typeof pData.cantidad === 'number' ? pData.cantidad : Number(pData.cantidad) || 0;
-      if (stockActual < item.cantidad) {
-        throw new Error(
-          `Stock insuficiente de "${pData.nombre}". Disponible: ${stockActual}, solicitado: ${item.cantidad}.`
-        );
-      }
-      return { item, pData, stockActual, ref: prodRefs[idx] };
-    });
 
-    transaction.set(
-      counterRef,
-      {
-        cajaSeq: counterDoc.exists() ? Number(counterDoc.data().cajaSeq || 0) : 0,
-        trasladoSeq: counterDoc.exists() ? Number(counterDoc.data().trasladoSeq || 0) : 0,
-        retiroSeq: nextSeq,
-      },
-      { merge: true }
-    );
+      const prodRefs = chunkItems.map((i) => doc(firestoreInstance, 'productos', i.productoId));
+      const prodDocs = await Promise.all(prodRefs.map((r) => transaction.get(r)));
 
-    validated.forEach(({ item, pData, stockActual, ref }, idx) => {
-      const movId = `${opId}_${idx}`;
-      movIds.push(movId);
-      const nuevoStock = stockActual - item.cantidad;
+      const nextSeq = (counterDoc.exists() ? Number(counterDoc.data().retiroSeq || 0) : 0) + 1;
+      const codigo = formatSeqCode('R', nextSeq);
+      const movIds: string[] = [];
 
-      transaction.update(ref, {
-        cantidad: nuevoStock,
-        ultimoMovimientoId: movId,
-        schemaVersion: INVENTORY_SCHEMA_VERSION,
-        fechaEdicion: serverTimestamp(),
-        usuarioEdicion: params.userEmail,
+      const validated = chunkItems.map((item, idx) => {
+        if (item.cantidad <= 0) throw new Error(`Cantidad inválida para "${item.productoNombre}".`);
+        const pDoc = prodDocs[idx];
+        if (!pDoc.exists()) throw new Error(`El producto "${item.productoNombre}" no existe.`);
+        const pData = pDoc.data();
+        if (pData.archivado === true || pData.unificadoEnId) {
+          throw new Error(`"${item.productoNombre}" está archivado o unificado y no puede retirarse.`);
+        }
+        const stockActual = typeof pData.cantidad === 'number' ? pData.cantidad : Number(pData.cantidad) || 0;
+        if (stockActual < item.cantidad) {
+          throw new Error(
+            `Stock insuficiente de "${pData.nombre}". Disponible: ${stockActual}, solicitado: ${item.cantidad}.`
+          );
+        }
+        return { item, pData, stockActual, ref: prodRefs[idx] };
       });
 
-      transaction.set(doc(firestoreInstance, 'movimientos', movId), {
-        productoId: item.productoId,
-        productoNombre: pData.nombre || item.productoNombre,
-        tipo: 'salida',
-        cantidad: item.cantidad,
-        stockAnterior: stockActual,
-        stockPosterior: nuevoStock,
-        nota: `Retiro ${codigo}${params.observaciones?.trim() ? ` — ${params.observaciones.trim()}` : ''}`,
-        operationId: movId,
-        schemaVersion: INVENTORY_SCHEMA_VERSION,
-        fecha: serverTimestamp(),
-        usuario: params.userEmail,
+      transaction.set(
+        counterRef,
+        {
+          cajaSeq: counterDoc.exists() ? Number(counterDoc.data().cajaSeq || 0) : 0,
+          trasladoSeq: counterDoc.exists() ? Number(counterDoc.data().trasladoSeq || 0) : 0,
+          retiroSeq: nextSeq,
+        },
+        { merge: true }
+      );
+
+      validated.forEach(({ item, pData, stockActual, ref }, idx) => {
+        const movId = `${opId}_${idx}`;
+        movIds.push(movId);
+        const nuevoStock = stockActual - item.cantidad;
+
+        transaction.update(ref, {
+          cantidad: nuevoStock,
+          ultimoMovimientoId: movId,
+          schemaVersion: INVENTORY_SCHEMA_VERSION,
+          fechaEdicion: serverTimestamp(),
+          usuarioEdicion: params.userEmail,
+        });
+
+        transaction.set(doc(firestoreInstance, 'movimientos', movId), {
+          productoId: item.productoId,
+          productoNombre: pData.nombre || item.productoNombre,
+          tipo: 'salida',
+          cantidad: item.cantidad,
+          stockAnterior: stockActual,
+          stockPosterior: nuevoStock,
+          nota: `Retiro ${codigo}${params.observaciones?.trim() ? ` — ${params.observaciones.trim()}` : ''}`,
+          operationId: movId,
+          schemaVersion: INVENTORY_SCHEMA_VERSION,
+          fecha: serverTimestamp(),
+          usuario: params.userEmail,
+        });
       });
+
+      transaction.set(retiroRef, {
+        codigo,
+        estado: 'confirmado',
+        items: chunkItems,
+        observaciones: params.observaciones?.trim() || '',
+        operationId: opId,
+        movimientoIds: movIds,
+        fechaCreacion: serverTimestamp(),
+      });
+
+      return { id: opId, codigo };
     });
 
-    transaction.set(retiroRef, {
-      codigo,
-      estado: 'confirmado',
-      items: params.items,
-      observaciones: params.observaciones?.trim() || '',
-      operationId: opId,
-      movimientoIds: movIds,
-      fechaCreacion: serverTimestamp(),
-    });
+    if (!firstResult) firstResult = res;
+  }
 
-    return { id: opId, codigo };
-  });
+  return firstResult!;
 }

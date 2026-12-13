@@ -3,7 +3,7 @@ import { Modal } from '@/components/common/Modal';
 import { Button } from '@/components/common/Button';
 import { Input } from '@/components/common/Input';
 import { Producto } from '@/types/product';
-import { CajaLogistica, BoxItem, MAX_ITEMS_PER_ATOMIC_OP } from '@/types/logistics';
+import { CajaLogistica, BoxItem, MAX_ITEMS_PER_BOX } from '@/types/logistics';
 import { SearchEngine } from '@/search/searchEngine';
 import { useToast } from '@/context/ToastContext';
 import { Search, Plus, Trash2, PackagePlus } from 'lucide-react';
@@ -74,8 +74,8 @@ export const BoxFormModal: React.FC<BoxFormModalProps> = ({
       };
       setItems(updated);
     } else {
-      if (items.length >= MAX_ITEMS_PER_ATOMIC_OP) {
-        showToast(`Máximo ${MAX_ITEMS_PER_ATOMIC_OP} productos por caja`, 'warning');
+      if (items.length >= MAX_ITEMS_PER_BOX) {
+        showToast(`Máximo ${MAX_ITEMS_PER_BOX} productos por caja`, 'warning');
         return;
       }
       setItems([
@@ -206,7 +206,7 @@ export const BoxFormModal: React.FC<BoxFormModalProps> = ({
         {/* Lista de ítems en la caja */}
         <div className="border border-slate-200 rounded-2xl overflow-hidden">
           <div className="bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-600 flex justify-between">
-            <span>Contenido ({items.length}/{MAX_ITEMS_PER_ATOMIC_OP} artículos)</span>
+            <span>Contenido ({items.length}/{MAX_ITEMS_PER_BOX} artículos)</span>
             <span className="font-mono">{totalUnits} unidades</span>
           </div>
           {items.length === 0 ? (
