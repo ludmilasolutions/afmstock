@@ -117,6 +117,82 @@ export async function createSupabaseBox(params: {
   return data as { id: string; codigo: string };
 }
 
+export async function revertSupabaseMovement(params: {
+  operationId: string;
+  movimientoId: string;
+  motivo?: string;
+  usuario?: string;
+}): Promise<string> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase.rpc('rpc_revert_movement', {
+    p_operation_id: params.operationId,
+    p_movimiento_id: params.movimientoId,
+    p_motivo: params.motivo || '',
+    p_usuario: params.usuario || 'ferreteriacarnevale@gmail.com',
+  });
+  if (error) throw new Error(error.message);
+  return String(data || params.operationId);
+}
+
+export async function receiveSupabaseBoxItems(params: {
+  operationId: string;
+  boxId: string;
+  expectedVersion: number;
+  quantitiesByProductId: Record<string, number>;
+  nota?: string;
+  usuario?: string;
+}): Promise<string> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase.rpc('rpc_receive_box_items', {
+    p_operation_id: params.operationId,
+    p_box_id: params.boxId,
+    p_expected_version: params.expectedVersion,
+    p_quantities: params.quantitiesByProductId,
+    p_nota: params.nota || '',
+    p_usuario: params.usuario || 'ferreteriacarnevale@gmail.com',
+  });
+  if (error) throw new Error(error.message);
+  return String(data || params.operationId);
+}
+
+export async function confirmSupabaseMultiWithdrawal(params: {
+  operationId: string;
+  items: { productoId: string; productoNombre: string; productoCodigo: string; cantidad: number }[];
+  observaciones?: string;
+  usuario?: string;
+}): Promise<{ id: string; codigo: string }> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase.rpc('rpc_confirm_multi_withdrawal', {
+    p_operation_id: params.operationId,
+    p_items: params.items,
+    p_observaciones: params.observaciones || '',
+    p_usuario: params.usuario || 'ferreteriacarnevale@gmail.com',
+  });
+  if (error) throw new Error(error.message);
+  return data as { id: string; codigo: string };
+}
+
+export async function reconcileSupabaseCountItem(params: {
+  operationId: string;
+  countId: string;
+  productoId: string;
+  cantidadFisica: number;
+  motivo?: string;
+  usuario?: string;
+}): Promise<string> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase.rpc('rpc_reconcile_count_item', {
+    p_operation_id: params.operationId,
+    p_count_id: params.countId,
+    p_producto_id: params.productoId,
+    p_cantidad_fisica: params.cantidadFisica,
+    p_motivo: params.motivo || '',
+    p_usuario: params.usuario || 'ferreteriacarnevale@gmail.com',
+  });
+  if (error) throw new Error(error.message);
+  return String(data || params.operationId);
+}
+
 export async function uploadProductPhotoToSupabase(productId: string, file: File): Promise<string> {
   const supabase = getSupabaseClient();
   const ext = file.name.split('.').pop() || 'webp';

@@ -35,7 +35,52 @@ function unwrapValue(v) {
   return v;
 }
 
+function parseBackupYaml(content) {
+  const docs = [];
+  let current = null;
+  let pendingTsKey = null;
+
+  for (const rawLine of content.split(/\r?\n/)) {
+    if (rawLine.startsWith('- __path__: ')) {
+      if (current) docs.push(current);
+      const docPath = rawLine.slice('- __path__: '.length).trim();
+      current = { id: docPath.split('/').pop() };
+      pendingTsKey = null;
+      continue;
+    }
+    if (!current) continue;
+
+    if (pendingTsKey && rawLine.startsWith('    value: ')) {
+      current[pendingTsKey] = rawLine.slice('    value: '.length).trim().replace(/^['"]|['"]$/g, '');
+      pendingTsKey = null;
+      continue;
+    }
+
+    const m = rawLine.match(/^  ([a-zA-Z0-9_]+):(.*)$/);
+    if (m) {
+      const key = m[1];
+      const valRaw = m[2].trim();
+      if (valRaw === '') {
+        pendingTsKey = key;
+      } else {
+        pendingTsKey = null;
+        const unquoted = valRaw.replace(/^['"]|['"]$/g, '');
+        if (valRaw === 'true') current[key] = true;
+        else if (valRaw === 'false') current[key] = false;
+        else if (/^-?\d+(\.\d+)?$/.test(valRaw)) current[key] = Number(valRaw);
+        else current[key] = unquoted;
+      }
+    }
+  }
+  if (current) docs.push(current);
+  return docs;
+}
+
 function readBackupCollection(name) {
+  const yamlFile = path.join(BACKUP_DIR, `${name}.yaml`);
+  if (fs.existsSync(yamlFile)) {
+    return parseBackupYaml(fs.readFileSync(yamlFile, 'utf8'));
+  }
   const file = path.join(BACKUP_DIR, `${name}.json`);
   if (!fs.existsSync(file)) return [];
   const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
