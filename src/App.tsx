@@ -13,6 +13,7 @@ import { MobileNav } from '@/components/layout/MobileNav';
 import { DashboardView } from '@/pages/DashboardView';
 import { ProductsView } from '@/pages/ProductsView';
 import { MovementsView } from '@/pages/MovementsView';
+import { DuplicatesView } from '@/pages/DuplicatesView';
 import { HelpGuideView } from '@/pages/HelpGuideView';
 import { QuickNotesPanel } from '@/components/notes/QuickNotesPanel';
 import { ProductFormModal } from '@/components/products/ProductFormModal';
@@ -36,6 +37,7 @@ export const App: React.FC = () => {
     adjustStock,
     archiveProduct,
     restoreProduct,
+    mergeProducts,
   } = useProductos();
 
   const {
@@ -212,6 +214,7 @@ export const App: React.FC = () => {
     productos: 'Existencias e Inventario',
     movimientos: 'Historial de Movimientos',
     notas: 'Recordatorios y Notas Rápidas',
+    duplicados: 'Centro de Productos Duplicados',
     ayuda: 'Ayuda y Guía de Uso',
   };
 
@@ -298,6 +301,16 @@ export const App: React.FC = () => {
                 />
               )}
 
+              {activeSection === 'duplicados' && (
+                <DuplicatesView
+                  products={products}
+                  movements={movements}
+                  onMergeProducts={async (params) => {
+                    await mergeProducts(params);
+                  }}
+                />
+              )}
+
               {activeSection === 'ayuda' && <HelpGuideView />}
             </>
           )}
@@ -336,6 +349,9 @@ export const App: React.FC = () => {
         isOpen={productModalOpen}
         onClose={() => setProductModalOpen(false)}
         productToEdit={productToEdit}
+        existingProducts={activeProducts}
+        onOpenExisting={handleOpenDetail}
+        onQuickEntry={(p) => handleOpenNewMovement('entrada', p)}
         onSave={handleSaveProduct}
       />
 

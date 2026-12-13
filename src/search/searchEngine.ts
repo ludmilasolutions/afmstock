@@ -69,8 +69,10 @@ export const SearchEngine = {
       const cb = (prod.codigo_barra || prod.codigo || '').toLowerCase();
       const brand = (prod.marca || '').toLowerCase();
       const cat = (prod.categoria || '').toLowerCase();
+      const aliases = (prod.aliases || []).join(' ').toLowerCase();
+      const altCodes = (prod.codigosAlternativos || []).join(' ').toLowerCase();
 
-      const searchString = `${nombre} ${sku} ${cb} ${brand} ${cat}`;
+      const searchString = `${nombre} ${sku} ${cb} ${brand} ${cat} ${aliases} ${altCodes}`;
       const searchStringNorm = this.normalizeText(searchString);
       const searchStringCollapsed = searchString.replace(/\s+/g, '');
       const searchStringCollapsedNorm = searchStringNorm.replace(/\s+/g, '');

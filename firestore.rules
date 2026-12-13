@@ -33,7 +33,8 @@ service cloud.firestore {
         || tipo == 'creacion'
         || tipo == 'ajuste_positivo'
         || tipo == 'ajuste_negativo'
-        || tipo == 'reversion';
+        || tipo == 'reversion'
+        || tipo == 'unificacion';
     }
 
     function isValidHistoryType(tipo) {
@@ -41,7 +42,8 @@ service cloud.firestore {
         || tipo == 'edicion'
         || tipo == 'ajuste'
         || tipo == 'archivado'
-        || tipo == 'restauracion';
+        || tipo == 'restauracion'
+        || tipo == 'unificacion';
     }
 
     // Verifica atómicamente mediante getAfter() que el cambio de stock esté respaldado
@@ -91,6 +93,8 @@ service cloud.firestore {
         && (!request.resource.data.keys().hasAny(['stockMinimo']) || isNonNegativeNumber(request.resource.data.stockMinimo))
         // Archivado preventivo: no archivar productos con stock != 0
         && (request.resource.data.get('archivado', false) == false || request.resource.data.cantidad == 0)
+        // Impedir operar sobre productos ya unificados
+        && resource.data.get('unificadoEnId', '') == ''
         // Si cambia `cantidad`, prohibir operar sobre producto archivado y exigir movimiento atómico nuevo con getAfter()
         && (
           request.resource.data.cantidad == resource.data.cantidad

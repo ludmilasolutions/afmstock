@@ -4,7 +4,8 @@ export type MovementType =
   | 'creacion'
   | 'ajuste_positivo'
   | 'ajuste_negativo'
-  | 'reversion';
+  | 'reversion'
+  | 'unificacion';
 
 export interface Movimiento {
   id: string;

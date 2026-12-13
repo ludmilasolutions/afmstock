@@ -494,3 +494,181 @@ export async function executeRestoreProduct(
     });
   });
 }
+
+export interface MergeProductsParams {
+  primaryId: string;
+  secondaryId: string;
+  finalStock: number;
+  finalName: string;
+  finalCodigo?: string;
+  finalMarca?: string;
+  finalCategoria?: string;
+  finalUbicacion?: string;
+  motivo: string;
+  operationId?: string;
+  userEmail: string;
+}
+
+/**
+ * Unifica de forma atómica e idempotente un producto duplicado (secundario) en uno principal.
+ * - NO suma existencias automáticamente: aplica la `finalStock` físicamente verificada.
+ * - NO elimina documentos originales ni movimientos históricos.
+ * - Marca el secundario como unificado y archivado con stock 0, y conserva sus nombres/códigos como aliases.
+ */
+export async function executeMergeProducts(
+  params: MergeProductsParams,
+  firestoreInstance: Firestore = db
+): Promise<string> {
+  const {
+    primaryId,
+    secondaryId,
+    finalStock,
+    finalName,
+    finalCodigo,
+    finalMarca,
+    finalCategoria,
+    finalUbicacion,
+    motivo,
+    userEmail,
+  } = params;
+
+  if (primaryId === secondaryId) {
+    throw new Error('No se puede unificar un producto consigo mismo.');
+  }
+  if (typeof finalStock !== 'number' || isNaN(finalStock) || finalStock < 0) {
+    throw new Error('La existencia física final verificada debe ser un número mayor o igual a 0.');
+  }
+  if (!finalName.trim()) {
+    throw new Error('El nombre definitivo del producto es obligatorio.');
+  }
+
+  const opId = params.operationId?.trim() || generateOperationId('mrg');
+  const secMovId = `${opId}_sec`;
+  const primaryRef = doc(firestoreInstance, 'productos', primaryId);
+  const secondaryRef = doc(firestoreInstance, 'productos', secondaryId);
+  const primaryMovRef = doc(firestoreInstance, 'movimientos', opId);
+
+  return await runTransaction(firestoreInstance, async (transaction) => {
+    const [primDoc, secDoc, existingMovDoc] = await Promise.all([
+      transaction.get(primaryRef),
+      transaction.get(secondaryRef),
+      transaction.get(primaryMovRef),
+    ]);
+
+    if (existingMovDoc.exists()) {
+      return opId;
+    }
+
+    if (!primDoc.exists() || !secDoc.exists()) {
+      throw new Error('Alguno de los productos seleccionados ya no existe.');
+    }
+
+    const primData = primDoc.data();
+    const secData = secDoc.data();
+
+    if (primData.unificadoEnId || secData.unificadoEnId) {
+      throw new Error('Uno de los productos ya fue unificado anteriormente.');
+    }
+
+    const primStock = typeof primData.cantidad === 'number' ? primData.cantidad : Number(primData.cantidad) || 0;
+    const secStock = typeof secData.cantidad === 'number' ? secData.cantidad : Number(secData.cantidad) || 0;
+    const motivoLimpio = motivo.trim() || `Unificación con ${secData.nombre} (${secData.codigo || secDoc.id})`;
+
+    const mergedAliases = Array.from(
+      new Set([
+        ...(Array.isArray(primData.aliases) ? primData.aliases : []),
+        ...(Array.isArray(secData.aliases) ? secData.aliases : []),
+        secData.nombre,
+      ].filter((v) => v && String(v).trim() && String(v).trim() !== finalName.trim()))
+    );
+
+    const mergedAltCodes = Array.from(
+      new Set([
+        ...(Array.isArray(primData.codigosAlternativos) ? primData.codigosAlternativos : []),
+        ...(Array.isArray(secData.codigosAlternativos) ? secData.codigosAlternativos : []),
+        secData.codigo,
+      ].filter((v) => v && String(v).trim() && String(v).trim() !== (finalCodigo || primData.codigo || '').trim()))
+    );
+
+    const primaryUpdate: Record<string, any> = {
+      nombre: finalName.trim(),
+      codigo: (finalCodigo ?? primData.codigo ?? '').trim(),
+      marca: (finalMarca ?? primData.marca ?? '').trim(),
+      categoria: (finalCategoria ?? primData.categoria ?? '').trim(),
+      ubicacion: (finalUbicacion ?? primData.ubicacion ?? '').trim(),
+      cantidad: finalStock,
+      aliases: mergedAliases,
+      codigosAlternativos: mergedAltCodes,
+      schemaVersion: INVENTORY_SCHEMA_VERSION,
+      fechaEdicion: serverTimestamp(),
+      usuarioEdicion: userEmail,
+    };
+
+    if (finalStock !== primStock) {
+      primaryUpdate.ultimoMovimientoId = opId;
+      transaction.set(primaryMovRef, {
+        productoId: primaryId,
+        productoNombre: finalName.trim(),
+        tipo: 'unificacion',
+        cantidad: Math.abs(finalStock - primStock),
+        stockAnterior: primStock,
+        stockPosterior: finalStock,
+        motivo: motivoLimpio,
+        nota: `Unificación (${primStock} → ${finalStock}): ${motivoLimpio}`,
+        operationId: opId,
+        schemaVersion: INVENTORY_SCHEMA_VERSION,
+        fecha: serverTimestamp(),
+        usuario: userEmail,
+      });
+    }
+
+    transaction.update(primaryRef, primaryUpdate);
+
+    // Secundario: archivado, vinculado al principal y stock en 0 con movimiento de cierre si tenía existencias
+    const secondaryUpdate: Record<string, any> = {
+      archivado: true,
+      unificadoEnId: primaryId,
+      cantidad: 0,
+      fechaUnificacion: serverTimestamp(),
+      fechaArchivado: serverTimestamp(),
+      fechaEdicion: serverTimestamp(),
+      usuarioEdicion: userEmail,
+    };
+
+    if (secStock > 0) {
+      secondaryUpdate.ultimoMovimientoId = secMovId;
+      const secMovRef = doc(firestoreInstance, 'movimientos', secMovId);
+      transaction.set(secMovRef, {
+        productoId: secondaryId,
+        productoNombre: secData.nombre || 'Sin nombre',
+        tipo: 'unificacion',
+        cantidad: secStock,
+        stockAnterior: secStock,
+        stockPosterior: 0,
+        motivo: `Unificado en ${finalName.trim()}`,
+        nota: `Cierre por unificación en producto principal (${primaryId})`,
+        operationId: secMovId,
+        schemaVersion: INVENTORY_SCHEMA_VERSION,
+        fecha: serverTimestamp(),
+        usuario: userEmail,
+      });
+    }
+
+    transaction.update(secondaryRef, secondaryUpdate);
+
+    // Auditoría en historialEdiciones para ambos productos
+    const histRef = doc(collection(firestoreInstance, 'historialEdiciones'));
+    transaction.set(histRef, {
+      productoId: primaryId,
+      productoNombre: finalName.trim(),
+      tipo: 'unificacion',
+      cantidadAnterior: primStock,
+      cantidadNueva: finalStock,
+      motivo: `${motivoLimpio} | Secundario: ${secData.nombre} (stock previo: ${secStock})`,
+      usuario: userEmail,
+      fecha: serverTimestamp(),
+    });
+
+    return opId;
+  });
+}

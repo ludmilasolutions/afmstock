@@ -7,7 +7,9 @@ import {
   adjustProductStock,
   archiveProduct,
   restoreProduct,
+  mergeProducts,
 } from '@/services/productsService';
+import { MergeProductsParams } from '@/services/inventoryTransactionService';
 import { useAuth } from '@/context/AuthContext';
 
 export function useProductos() {
@@ -78,6 +80,14 @@ export function useProductos() {
     [user]
   );
 
+  const merge = useCallback(
+    async (params: Omit<MergeProductsParams, 'userEmail'>) => {
+      const email = user?.email || 'ferreteriacarnevale@gmail.com';
+      return await mergeProducts({ ...params, userEmail: email });
+    },
+    [user]
+  );
+
   return {
     products,
     loading,
@@ -87,5 +97,6 @@ export function useProductos() {
     adjustStock,
     archiveProduct: archive,
     restoreProduct: restore,
+    mergeProducts: merge,
   };
 }

@@ -1,14 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Modal } from '@/components/common/Modal';
 import { Button } from '@/components/common/Button';
 import { Input } from '@/components/common/Input';
 import { Producto, ProductoInput } from '@/types/product';
+import { findPotentialDuplicates } from '@/search/duplicateDetector';
 import { useToast } from '@/context/ToastContext';
+import { AlertTriangle, ExternalLink, ArrowDownCircle } from 'lucide-react';
 
 interface ProductFormModalProps {
   isOpen: boolean;
   onClose: () => void;
   productToEdit?: Producto | null;
+  existingProducts?: Producto[];
+  onOpenExisting?: (p: Producto) => void;
+  onQuickEntry?: (p: Producto) => void;
   onSave: (data: ProductoInput) => Promise<void>;
 }
 
@@ -16,6 +21,9 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
   isOpen,
   onClose,
   productToEdit,
+  existingProducts = [],
+  onOpenExisting,
+  onQuickEntry,
   onSave,
 }) => {
   const { showToast } = useToast();
@@ -35,6 +43,22 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
 
   const [cantidadInput, setCantidadInput] = useState<string>('');
   const [stockMinimoInput, setStockMinimoInput] = useState<string>('5');
+
+  const potentialDuplicates = useMemo(() => {
+    if (!isOpen || existingProducts.length === 0) return [];
+    if (formData.nombre.trim().length < 3 && !(formData.codigo || '').trim()) return [];
+    return findPotentialDuplicates(
+      {
+        nombre: formData.nombre,
+        codigo: formData.codigo,
+        marca: formData.marca,
+        categoria: formData.categoria,
+      },
+      existingProducts,
+      productToEdit?.id,
+      4
+    );
+  }, [isOpen, existingProducts, formData.nombre, formData.codigo, formData.marca, formData.categoria, productToEdit?.id]);
 
   useEffect(() => {
     if (productToEdit) {
@@ -117,6 +141,61 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
               onChange={(e) => setFormData({ ...formData, nombre: e.target.value })}
               placeholder="Ej: Tornillo Phillips 1/2"
             />
+
+            {/* Detección inteligente en vivo de posibles duplicados */}
+            {potentialDuplicates.length > 0 && (
+              <div className="mt-2.5 p-3 rounded-2xl bg-amber-50/90 border border-amber-200 flex flex-col gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-amber-900">
+                  <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0" />
+                  <span>Posibles productos ya existentes en el depósito:</span>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  {potentialDuplicates.map((m) => (
+                    <div
+                      key={m.product.id}
+                      className="bg-white rounded-xl p-2.5 border border-amber-200/80 flex items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-bold text-slate-900 truncate">{m.product.nombre}</p>
+                        <p className="text-[11px] text-slate-600">
+                          <span className="font-mono">{m.product.codigo || 'S/C'}</span> · Stock: <strong>{m.product.cantidad ?? 0}</strong> · {m.reasons[0]}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1 flex-shrink-0">
+                        {onQuickEntry && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onClose();
+                              onQuickEntry(m.product);
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold border border-emerald-200 cursor-pointer"
+                            title="Registrar entrada sobre este producto"
+                          >
+                            <ArrowDownCircle className="w-3.5 h-3.5" />
+                            <span>Entrada</span>
+                          </button>
+                        )}
+                        {onOpenExisting && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onClose();
+                              onOpenExisting(m.product);
+                            }}
+                            className="p-1.5 rounded-lg text-indigo-600 hover:bg-indigo-50 cursor-pointer"
+                            title="Ver ficha del producto existente"
+                            aria-label={`Ver ficha de ${m.product.nombre}`}
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           <div>

@@ -18,6 +18,8 @@ import {
   executeAdjustStock,
   executeArchiveProduct,
   executeRestoreProduct,
+  executeMergeProducts,
+  MergeProductsParams,
   generateOperationId,
   INVENTORY_SCHEMA_VERSION,
 } from './inventoryTransactionService';
@@ -39,6 +41,11 @@ export function mapDocToProducto(id: string, data: Record<string, any>): Product
     categoria: data.categoria ? String(data.categoria).trim() : undefined,
     archivado: data.archivado === true,
     fechaArchivado: data.fechaArchivado,
+    unificadoEnId: data.unificadoEnId ? String(data.unificadoEnId) : undefined,
+    fechaUnificacion: data.fechaUnificacion,
+    aliases: Array.isArray(data.aliases) ? data.aliases.map(String) : undefined,
+    codigosAlternativos: Array.isArray(data.codigosAlternativos) ? data.codigosAlternativos.map(String) : undefined,
+    fotos: Array.isArray(data.fotos) ? data.fotos : undefined,
     ultimoMovimientoId: data.ultimoMovimientoId ? String(data.ultimoMovimientoId) : undefined,
     schemaVersion: typeof data.schemaVersion === 'number' ? data.schemaVersion : undefined,
     sku: data.sku,
@@ -231,4 +238,11 @@ export async function restoreProduct(
   firestoreInstance: Firestore = db
 ): Promise<void> {
   await executeRestoreProduct(productId, userEmail, firestoreInstance);
+}
+
+export async function mergeProducts(
+  params: MergeProductsParams,
+  firestoreInstance: Firestore = db
+): Promise<string> {
+  return await executeMergeProducts(params, firestoreInstance);
 }

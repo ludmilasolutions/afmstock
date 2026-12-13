@@ -1,4 +1,4 @@
-export type HistoryType = 'creacion' | 'edicion' | 'ajuste' | 'archivado' | 'restauracion';
+export type HistoryType = 'creacion' | 'edicion' | 'ajuste' | 'archivado' | 'restauracion' | 'unificacion';
 
 export interface HistorialItem {
   id: string;

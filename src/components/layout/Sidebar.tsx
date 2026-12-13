@@ -1,7 +1,7 @@
 import React from 'react';
-import { Package, LayoutDashboard, Boxes, ArrowLeftRight, StickyNote, HelpCircle } from 'lucide-react';
+import { Package, LayoutDashboard, Boxes, ArrowLeftRight, StickyNote, HelpCircle, GitMerge } from 'lucide-react';
 
-export type NavSection = 'inicio' | 'productos' | 'movimientos' | 'notas' | 'ayuda';
+export type NavSection = 'inicio' | 'productos' | 'movimientos' | 'notas' | 'duplicados' | 'ayuda';
 
 interface SidebarProps {
   activeSection: NavSection;
@@ -32,6 +32,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
       icon: <StickyNote className="w-4 h-4" />,
       badge: draftsCount > 0 ? draftsCount : undefined,
       badgeColor: 'bg-indigo-400 text-slate-950 font-black',
+    },
+    {
+      id: 'duplicados' as NavSection,
+      label: 'Duplicados',
+      icon: <GitMerge className="w-4 h-4" />,
     },
     {
       id: 'ayuda' as NavSection,

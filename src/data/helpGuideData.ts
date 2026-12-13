@@ -69,6 +69,32 @@ export const HELP_ARTICLES: HelpArticle[] = [
     keywords: ['nuevo', 'crear', 'editar', 'ficha', 'ubicacion', 'marca', 'proveedor', 'stock minimo'],
   },
   {
+    id: 'evitar-duplicados',
+    category: 'Productos e inventario',
+    title: 'Evitar productos duplicados al cargar',
+    summary: 'Mientras escribís el nombre o código de un producto nuevo, AFM STOCK te avisa si ya existe uno parecido.',
+    steps: [
+      { title: 'Revisá las sugerencias amarillas', detail: 'Te muestran el nombre, código, stock actual y el motivo de la coincidencia.' },
+      { title: 'Usá el producto existente', detail: 'Tocá "Entrada" directamente en la sugerencia para sumar mercadería sin crear un artículo repetido.' },
+      { title: 'Si realmente es distinto', detail: 'Podés continuar y crearlo igual: las advertencias por nombre no te bloquean.' },
+    ],
+    example: 'Ejemplo: si escribís "Tornillo autoperf 8mm", el sistema te avisa que ya existe "Tornillo autoperforante 8mm".',
+    keywords: ['duplicado', 'duplicados', 'parecido', 'advertencia', 'repetido', 'sugerencia'],
+  },
+  {
+    id: 'unificar-duplicados',
+    category: 'Productos e inventario',
+    title: 'Comparar y unificar productos duplicados',
+    summary: 'Desde la sección "Duplicados" podés revisar artículos repetidos y unificarlos sin perder historial.',
+    steps: [
+      { title: 'Entrá a "Duplicados" en el menú', detail: 'Verás pares de productos similares lado a lado con sus códigos, marcas y existencias.' },
+      { title: 'Si no son iguales, tocá "Son distintos"', detail: 'Dejarán de aparecer como sugerencia.' },
+      { title: 'Si son duplicados, tocá "Unificar..."', detail: 'Elegí cuál queda como principal y confirmá la existencia física real contada.' },
+    ],
+    tip: 'El sistema nunca suma las cantidades automáticamente porque muchas veces la misma mercadería fue cargada dos veces. Ningún historial se borra.',
+    keywords: ['unificar', 'fusionar', 'duplicados', 'comparar', 'principal', 'stock fisico'],
+  },
+  {
     id: 'archivar-restaurar',
     category: 'Productos e inventario',
     title: 'Archivar y recuperar productos',

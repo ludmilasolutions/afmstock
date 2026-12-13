@@ -1,3 +1,11 @@
+export interface ProductPhoto {
+  id: string;
+  url: string;
+  thumbnailUrl: string;
+  isPrimary?: boolean;
+  createdAt?: string;
+}
+
 export interface Producto {
   id: string;
   codigo: string;
@@ -10,9 +18,14 @@ export interface Producto {
   notas?: string;
   categoria?: string;
 
-  // Archivado recuperable (Misión 02) — documentos históricos sin este campo son activos
+  // Archivado y unificación recuperable (Mega Misión 02)
   archivado?: boolean;
   fechaArchivado?: any;
+  unificadoEnId?: string;
+  fechaUnificacion?: any;
+  aliases?: string[];
+  codigosAlternativos?: string[];
+  fotos?: ProductPhoto[];
 
   // Trazabilidad de última operación atómica (Misión 02)
   ultimoMovimientoId?: string;
