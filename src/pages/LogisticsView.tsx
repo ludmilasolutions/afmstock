@@ -11,12 +11,10 @@ import { Modal } from '@/components/common/Modal';
 import { useToast } from '@/context/ToastContext';
 import { formatDate } from '@/utils/formatters';
 import {
-  PackagePlus,
   Truck,
   CheckCircle2,
   Printer,
   Edit3,
-  ShoppingCart,
   Search,
   QrCode,
   Ban,
@@ -230,24 +228,8 @@ export const LogisticsView: React.FC<LogisticsViewProps> = ({
       {/* Acciones principales y buscador por código / QR */}
       <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-xs flex flex-col gap-3">
         <div className="flex flex-wrap gap-2">
-          <Button
-            onClick={() => {
-              setBoxToEdit(null);
-              setBoxModalOpen(true);
-            }}
-            icon={<PackagePlus className="w-4 h-4" />}
-          >
-            Preparar Caja
-          </Button>
-          <Button
-            variant="danger"
-            onClick={() => setWithdrawModalOpen(true)}
-            icon={<ShoppingCart className="w-4 h-4" />}
-          >
-            Retiro Múltiple
-          </Button>
-          <Button variant="outline" onClick={() => setScannerOpen(true)} icon={<QrCode className="w-4 h-4" />}>
-            Escanear QR
+          <Button variant="primary" onClick={() => setScannerOpen(true)} icon={<QrCode className="w-4 h-4" />}>
+            Escanear QR de Caja
           </Button>
           {selectedForTransfer.length > 0 && (
             <Button variant="warning" onClick={handleGroupTransfer} icon={<Truck className="w-4 h-4" />}>
