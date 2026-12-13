@@ -19,13 +19,13 @@ export const ProductQuickAdjustModal: React.FC<ProductQuickAdjustModalProps> = (
   onAdjust,
 }) => {
   const { showToast } = useToast();
-  const [newStock, setNewStock] = useState<number>(0);
+  const [newStock, setNewStock] = useState<string>('');
   const [motivo, setMotivo] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
 
   useEffect(() => {
     if (product) {
-      setNewStock(product.cantidad ?? 0);
+      setNewStock(String(product.cantidad ?? 0));
       setMotivo('');
     }
   }, [product, isOpen]);
@@ -33,20 +33,22 @@ export const ProductQuickAdjustModal: React.FC<ProductQuickAdjustModalProps> = (
   if (!product) return null;
 
   const currentStock = product.cantidad ?? 0;
-  const diff = newStock - currentStock;
+  const parsedStock = newStock.trim() === '' ? NaN : Number(newStock);
+  const hasValidStock = !isNaN(parsedStock) && parsedStock >= 0;
+  const diff = hasValidStock ? parsedStock - currentStock : 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (isNaN(newStock) || newStock < 0) {
+    if (!hasValidStock) {
       showToast('Ingresá una cantidad de stock válida mayor o igual a 0', 'warning');
       return;
     }
 
     try {
       setLoading(true);
-      await onAdjust(product.id, newStock, motivo);
-      showToast(`Stock de "${product.nombre}" actualizado a ${newStock} unidades`, 'success');
+      await onAdjust(product.id, parsedStock, motivo);
+      showToast(`Stock de "${product.nombre}" actualizado a ${parsedStock} unidades`, 'success');
       onClose();
     } catch (err: any) {
       showToast(err.message || 'Error al ajustar el stock', 'error');
@@ -73,14 +75,22 @@ export const ProductQuickAdjustModal: React.FC<ProductQuickAdjustModalProps> = (
           <Input
             label="Nuevo Stock Real en Depósito *"
             type="number"
+            inputMode="numeric"
             min="0"
+            step="1"
             required
+            placeholder="0"
             value={newStock}
-            onChange={(e) => setNewStock(Number(e.target.value))}
+            onChange={(e) => {
+              const val = e.target.value;
+              if (val === '' || /^\d+$/.test(val)) {
+                setNewStock(val);
+              }
+            }}
             autoFocus
           />
 
-          {diff !== 0 && (
+          {hasValidStock && diff !== 0 && (
             <div className={`p-2.5 rounded-xl text-xs font-bold flex items-center justify-between border ${
               diff > 0 ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-rose-50 text-rose-800 border-rose-200'
             }`}>

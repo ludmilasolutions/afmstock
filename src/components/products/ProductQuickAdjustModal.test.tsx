@@ -68,4 +68,38 @@ describe('ProductQuickAdjustModal Component', () => {
       expect(handleClose).toHaveBeenCalled();
     });
   });
+
+  it('permite borrar completamente el campo sin forzar 0 antes de escribir un nuevo valor', async () => {
+    const handleAdjust = vi.fn().mockResolvedValue(undefined);
+    const handleClose = vi.fn();
+    render(
+      <ToastProvider>
+        <ProductQuickAdjustModal
+          product={mockProduct}
+          isOpen={true}
+          onClose={handleClose}
+          onAdjust={handleAdjust}
+        />
+      </ToastProvider>
+    );
+
+    const input = screen.getByLabelText(/Nuevo Stock Real en Depósito/i);
+    expect(input).toHaveValue(15);
+
+    // Borrar completamente el campo
+    fireEvent.change(input, { target: { value: '' } });
+    expect(input).toHaveValue(null);
+    expect(screen.queryByText(/Diferencia calculada/i)).not.toBeInTheDocument();
+
+    // Escribir 8 limpiamente
+    fireEvent.change(input, { target: { value: '8' } });
+    expect(input).toHaveValue(8);
+    expect(screen.getByText('-7 unidades')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Confirmar Ajuste/i }));
+
+    await waitFor(() => {
+      expect(handleAdjust).toHaveBeenCalledWith('prod_99', 8, '');
+    });
+  });
 });

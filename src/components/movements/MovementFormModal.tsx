@@ -29,7 +29,7 @@ export const MovementFormModal: React.FC<MovementFormModalProps> = ({
   const [tipo, setTipo] = useState<MovementType>(defaultType);
   const [selectedProduct, setSelectedProduct] = useState<Producto | null>(preselectedProduct);
   const [searchProd, setSearchProd] = useState('');
-  const [cantidad, setCantidad] = useState<number>(1);
+  const [cantidad, setCantidad] = useState<string>('');
   const [nota, setNota] = useState('');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -43,7 +43,7 @@ export const MovementFormModal: React.FC<MovementFormModalProps> = ({
       setSelectedProduct(null);
       setSearchProd('');
     }
-    setCantidad(1);
+    setCantidad('');
     setNota('');
     setIsDropdownOpen(false);
   }, [defaultType, preselectedProduct, isOpen]);
@@ -67,12 +67,13 @@ export const MovementFormModal: React.FC<MovementFormModalProps> = ({
       return;
     }
 
-    if (isNaN(cantidad) || cantidad <= 0) {
+    const parsedCantidad = parseInt(cantidad, 10);
+    if (!cantidad.trim() || isNaN(parsedCantidad) || parsedCantidad <= 0) {
       showToast('Ingresá una cantidad válida mayor a 0', 'warning');
       return;
     }
 
-    if (tipo === 'salida' && (selectedProduct.cantidad || 0) < cantidad) {
+    if (tipo === 'salida' && (selectedProduct.cantidad || 0) < parsedCantidad) {
       showToast(
         `Stock insuficiente de ${selectedProduct.nombre}. Disponible: ${selectedProduct.cantidad || 0}`,
         'error'
@@ -85,11 +86,11 @@ export const MovementFormModal: React.FC<MovementFormModalProps> = ({
       await onSubmit({
         productoId: selectedProduct.id,
         tipo,
-        cantidad: Number(cantidad),
+        cantidad: parsedCantidad,
         nota: nota.trim() || undefined,
       });
       showToast(
-        `${tipo === 'entrada' ? 'Entrada' : 'Salida'} de ${cantidad} u. registrada para ${selectedProduct.nombre}`,
+        `${tipo === 'entrada' ? 'Entrada' : 'Salida'} de ${parsedCantidad} u. registrada para ${selectedProduct.nombre}`,
         'success'
       );
       onClose();
@@ -210,10 +211,18 @@ export const MovementFormModal: React.FC<MovementFormModalProps> = ({
             <Input
               label="Cantidad *"
               type="number"
+              inputMode="numeric"
               min="1"
+              step="1"
               required
+              placeholder="Ej: 1"
               value={cantidad}
-              onChange={(e) => setCantidad(Math.max(1, parseInt(e.target.value) || 1))}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val === '' || /^\d+$/.test(val)) {
+                  setCantidad(val);
+                }
+              }}
             />
           </div>
 

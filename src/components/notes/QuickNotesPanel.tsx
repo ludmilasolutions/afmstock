@@ -39,7 +39,7 @@ export const QuickNotesPanel: React.FC<QuickNotesPanelProps> = ({
   const [modalOpen, setModalOpen] = useState(false);
   const [activeDraft, setActiveDraft] = useState<Borrador | null>(null);
   const [procType, setProcType] = useState<MovementType>('salida');
-  const [procQty, setProcQty] = useState(1);
+  const [procQty, setProcQty] = useState<string>('1');
   const [procProdId, setProcProdId] = useState('');
   const [procSearch, setProcSearch] = useState('');
   const [procReason, setProcReason] = useState('');
@@ -98,7 +98,7 @@ export const QuickNotesPanel: React.FC<QuickNotesPanelProps> = ({
     const analysis = analyzeDraft(d.texto);
     setActiveDraft(d);
     setProcType(analysis.tipo);
-    setProcQty(analysis.cantidad);
+    setProcQty(String(analysis.cantidad));
     setProcProdId(analysis.matchedProduct?.id || '');
     setProcSearch(analysis.matchedProduct ? `${analysis.matchedProduct.codigo} - ${analysis.matchedProduct.nombre}` : '');
     setProcReason(`Procesado desde nota: "${d.texto}"`);
@@ -112,13 +112,19 @@ export const QuickNotesPanel: React.FC<QuickNotesPanelProps> = ({
       return;
     }
 
+    const parsedQty = parseInt(procQty, 10);
+    if (!procQty.trim() || isNaN(parsedQty) || parsedQty <= 0) {
+      showToast('Ingresá una cantidad válida mayor a 0', 'warning');
+      return;
+    }
+
     try {
       setSubmitting(true);
       await onProcessDraft({
         draftId: activeDraft.id,
         productId: procProdId,
         tipo: procType,
-        cantidad: procQty,
+        cantidad: parsedQty,
         reason: procReason,
       });
       showToast('Movimiento registrado y recordatorio archivado', 'success');
@@ -298,9 +304,18 @@ export const QuickNotesPanel: React.FC<QuickNotesPanelProps> = ({
             <Input
               label="Cantidad *"
               type="number"
+              inputMode="numeric"
               min="1"
+              step="1"
+              required
+              placeholder="Ej: 1"
               value={procQty}
-              onChange={(e) => setProcQty(Math.max(1, parseInt(e.target.value) || 1))}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val === '' || /^\d+$/.test(val)) {
+                  setProcQty(val);
+                }
+              }}
             />
             <Input
               label="Nota de Movimiento"

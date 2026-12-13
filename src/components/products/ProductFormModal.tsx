@@ -33,6 +33,9 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
     notas: '',
   });
 
+  const [cantidadInput, setCantidadInput] = useState<string>('');
+  const [stockMinimoInput, setStockMinimoInput] = useState<string>('5');
+
   useEffect(() => {
     if (productToEdit) {
       setFormData({
@@ -46,6 +49,8 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
         proveedor: productToEdit.proveedor || '',
         notas: productToEdit.notas || '',
       });
+      setCantidadInput(String(productToEdit.cantidad ?? 0));
+      setStockMinimoInput(String(productToEdit.stockMinimo ?? 5));
     } else {
       setFormData({
         codigo: '',
@@ -58,6 +63,8 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
         proveedor: '',
         notas: '',
       });
+      setCantidadInput('');
+      setStockMinimoInput('5');
     }
   }, [productToEdit, isOpen]);
 
@@ -68,14 +75,22 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
       return;
     }
 
+    const parsedCantidad = cantidadInput.trim() === '' ? 0 : parseInt(cantidadInput, 10);
+    const parsedStockMinimo = stockMinimoInput.trim() === '' ? 5 : parseInt(stockMinimoInput, 10);
+
+    if (isNaN(parsedCantidad) || parsedCantidad < 0 || isNaN(parsedStockMinimo) || parsedStockMinimo < 0) {
+      showToast('Ingresá cantidades válidas mayores o iguales a 0', 'warning');
+      return;
+    }
+
     try {
       setLoading(true);
       await onSave({
         ...formData,
         nombre: formData.nombre.trim(),
         codigo: formData.codigo?.trim() || '',
-        cantidad: Number(formData.cantidad) || 0,
-        stockMinimo: Number(formData.stockMinimo) || 5,
+        cantidad: parsedCantidad,
+        stockMinimo: parsedStockMinimo,
       });
       onClose();
     } catch (err: any) {
@@ -127,9 +142,17 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
             <Input
               label="Cantidad Actual"
               type="number"
+              inputMode="numeric"
               min="0"
-              value={formData.cantidad}
-              onChange={(e) => setFormData({ ...formData, cantidad: Number(e.target.value) })}
+              step="1"
+              placeholder="0"
+              value={cantidadInput}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val === '' || /^\d+$/.test(val)) {
+                  setCantidadInput(val);
+                }
+              }}
               disabled={!!productToEdit}
               helperText={productToEdit ? 'Modificar vía Ajuste o Movimiento' : undefined}
             />
@@ -139,9 +162,16 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
             <Input
               label="Stock Mínimo Alerta"
               type="number"
+              inputMode="numeric"
               min="0"
-              value={formData.stockMinimo}
-              onChange={(e) => setFormData({ ...formData, stockMinimo: Number(e.target.value) })}
+              step="1"
+              value={stockMinimoInput}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val === '' || /^\d+$/.test(val)) {
+                  setStockMinimoInput(val);
+                }
+              }}
               placeholder="5"
             />
           </div>
