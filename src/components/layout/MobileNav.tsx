@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavSection } from './Sidebar';
-import { LayoutDashboard, Boxes, ArrowLeftRight, StickyNote, HelpCircle } from 'lucide-react';
+import { LayoutDashboard, Boxes, ArrowLeftRight, StickyNote, HelpCircle, Truck } from 'lucide-react';
 
 interface MobileNavProps {
   activeSection: NavSection;
@@ -23,6 +23,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({
       icon: <Boxes className="w-5 h-5" />,
       badge: lowStockCount > 0 ? lowStockCount : undefined,
     },
+    { id: 'logistica' as NavSection, label: 'Logística', icon: <Truck className="w-5 h-5" /> },
     { id: 'movimientos' as NavSection, label: 'Movs', icon: <ArrowLeftRight className="w-5 h-5" /> },
     {
       id: 'notas' as NavSection,
