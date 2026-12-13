@@ -5,6 +5,8 @@ import {
   PackagePlus,
   Truck,
   ArrowUpCircle,
+  Boxes,
+  ArrowLeftRight,
   Grid,
   HelpCircle,
 } from 'lucide-react';
@@ -44,9 +46,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onQuickWithdraw,
   pendingBoxesCount = 0,
   alertsCount = 0,
+  lowStockCount = 0,
 }) => {
   const isMoreActive =
-    activeSection !== 'inicio' && activeSection !== 'logistica';
+    activeSection !== 'inicio' &&
+    activeSection !== 'logistica' &&
+    activeSection !== 'productos' &&
+    activeSection !== 'movimientos';
 
   return (
     <aside className="hidden md:flex flex-col w-60 bg-slate-950 text-white min-h-screen p-4 flex-shrink-0 select-none border-r border-slate-900">
@@ -110,6 +116,39 @@ export const Sidebar: React.FC<SidebarProps> = ({
         >
           <ArrowUpCircle className="w-4 h-4 text-rose-400" />
           <span>Retirar</span>
+        </button>
+
+        <div className="my-1.5 border-t border-slate-900" />
+
+        <button
+          onClick={() => onNavigate('productos')}
+          className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
+            activeSection === 'productos'
+              ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/25'
+              : 'text-slate-300 hover:text-white hover:bg-slate-900'
+          }`}
+        >
+          <span className="flex items-center gap-3">
+            <Boxes className="w-4 h-4 text-amber-400" />
+            <span>Inventario</span>
+          </span>
+          {lowStockCount > 0 && (
+            <span className="text-[10px] px-1.5 py-0.5 rounded-full font-mono bg-amber-400 text-slate-950 font-black">
+              {lowStockCount}
+            </span>
+          )}
+        </button>
+
+        <button
+          onClick={() => onNavigate('movimientos')}
+          className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
+            activeSection === 'movimientos'
+              ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/25'
+              : 'text-slate-300 hover:text-white hover:bg-slate-900'
+          }`}
+        >
+          <ArrowLeftRight className="w-4 h-4 text-sky-400" />
+          <span>Movimientos</span>
         </button>
 
         <button
