@@ -295,3 +295,36 @@ export function markTutorialCompleted(tutorialId: string): string[] {
   }
   return next;
 }
+
+const AUTO_GUIDES_KEY = 'afm_auto_guides_seen_v1';
+
+export function hasSeenAutoGuide(tutorialId: string): boolean {
+  try {
+    const raw = localStorage.getItem(AUTO_GUIDES_KEY);
+    const list: string[] = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) && list.includes(tutorialId);
+  } catch {
+    return false;
+  }
+}
+
+export function markAutoGuideSeen(tutorialId: string): void {
+  try {
+    const raw = localStorage.getItem(AUTO_GUIDES_KEY);
+    const list: string[] = raw ? JSON.parse(raw) : [];
+    if (!list.includes(tutorialId)) {
+      localStorage.setItem(AUTO_GUIDES_KEY, JSON.stringify([...list, tutorialId]));
+    }
+  } catch {
+    // ignore
+  }
+}
+
+export function resetAllAutoGuides(): void {
+  try {
+    localStorage.removeItem(AUTO_GUIDES_KEY);
+    localStorage.removeItem('afm_welcome_seen_v1');
+  } catch {
+    // ignore
+  }
+}

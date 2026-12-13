@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { HELP_ARTICLES, HELP_CATEGORIES, HelpCategory } from '@/data/helpGuideData';
-import { INTERACTIVE_TUTORIALS, type InteractiveTutorial } from '@/data/tutorialsData';
+import { INTERACTIVE_TUTORIALS, resetAllAutoGuides, type InteractiveTutorial } from '@/data/tutorialsData';
 import { SearchEngine } from '@/search/searchEngine';
 import { Search, HelpCircle, Lightbulb, CheckCircle2, BookOpen, X, Play, FlaskConical, Clock } from 'lucide-react';
 
@@ -54,15 +54,26 @@ export const HelpGuideView: React.FC<HelpGuideViewProps> = ({
               Recorridos interactivos paso a paso sobre la pantalla real, o practicá sin riesgo en el Modo Práctica.
             </p>
           </div>
-          {onOpenPractice && (
+          <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-auto">
+            {onOpenPractice && (
+              <button
+                onClick={onOpenPractice}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-amber-400 hover:bg-amber-500 text-slate-950 text-xs sm:text-sm font-bold shadow-xs cursor-pointer"
+              >
+                <FlaskConical className="w-4 h-4" />
+                Abrir Modo Práctica Seguro
+              </button>
+            )}
             <button
-              onClick={onOpenPractice}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-amber-400 hover:bg-amber-500 text-slate-950 text-xs sm:text-sm font-bold shadow-xs shrink-0 self-start sm:self-auto cursor-pointer"
+              onClick={() => {
+                resetAllAutoGuides();
+                window.alert('Guías automáticas reactivadas en este dispositivo.');
+              }}
+              className="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
             >
-              <FlaskConical className="w-4 h-4" />
-              Abrir Modo Práctica Seguro
+              Reactivar guías automáticas
             </button>
-          )}
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">

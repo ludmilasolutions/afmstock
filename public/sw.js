@@ -1,5 +1,5 @@
 // AFM STOCK - Safe Shell Service Worker v7 (Mega Misión 03)
-const CACHE_NAME = 'afmstock-shell-v10';
+const CACHE_NAME = 'afmstock-shell-v11';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
