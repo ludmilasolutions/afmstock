@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useProductos } from '@/hooks/useProductos';
 import { useMovimientos } from '@/hooks/useMovimientos';
@@ -6,7 +6,6 @@ import { useBorradores } from '@/hooks/useBorradores';
 import { useToast } from '@/context/ToastContext';
 import { Producto, ProductoInput } from '@/types/product';
 import { Movimiento } from '@/types/movement';
-import { MovementType } from '@/types/movement';
 import { LoginPage } from '@/components/auth/LoginPage';
 import { Header } from '@/components/layout/Header';
 import { Sidebar, NavSection } from '@/components/layout/Sidebar';
@@ -14,6 +13,7 @@ import { MobileNav } from '@/components/layout/MobileNav';
 import { DashboardView } from '@/pages/DashboardView';
 import { ProductsView } from '@/pages/ProductsView';
 import { MovementsView } from '@/pages/MovementsView';
+import { HelpGuideView } from '@/pages/HelpGuideView';
 import { QuickNotesPanel } from '@/components/notes/QuickNotesPanel';
 import { ProductFormModal } from '@/components/products/ProductFormModal';
 import { ProductQuickAdjustModal } from '@/components/products/ProductQuickAdjustModal';
@@ -22,7 +22,7 @@ import { ProductDetailModal } from '@/components/products/ProductDetailModal';
 import { MovementFormModal } from '@/components/movements/MovementFormModal';
 import { ConfirmModal } from '@/components/common/ConfirmModal';
 import { Spinner } from '@/components/common/Spinner';
-import { Plus } from 'lucide-react';
+import { Plus, WifiOff } from 'lucide-react';
 
 export const App: React.FC = () => {
   const { user, loading: authLoading } = useAuth();
@@ -34,7 +34,8 @@ export const App: React.FC = () => {
     addProduct,
     editProduct,
     adjustStock,
-    removeProduct,
+    archiveProduct,
+    restoreProduct,
   } = useProductos();
 
   const {
@@ -68,13 +69,13 @@ export const App: React.FC = () => {
   const [productForHistory, setProductForHistory] = useState<Producto | null>(null);
 
   const [movementModalOpen, setMovementModalOpen] = useState(false);
-  const [movementDefaultType, setMovementDefaultType] = useState<MovementType>('entrada');
+  const [movementDefaultType, setMovementDefaultType] = useState<'entrada' | 'salida'>('entrada');
   const [movementPreselectedProduct, setMovementPreselectedProduct] = useState<Producto | null>(null);
 
   // Modales de confirmación
-  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
-  const [productToDelete, setProductToDelete] = useState<Producto | null>(null);
-  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [confirmArchiveOpen, setConfirmArchiveOpen] = useState(false);
+  const [productToArchive, setProductToArchive] = useState<Producto | null>(null);
+  const [archiveLoading, setArchiveLoading] = useState(false);
 
   const [confirmRevertOpen, setConfirmRevertOpen] = useState(false);
   const [movementToRevert, setMovementToRevert] = useState<Movimiento | null>(null);
@@ -82,6 +83,25 @@ export const App: React.FC = () => {
 
   // Filtro de bajo stock activado desde Dashboard
   const [filterStockLevel, setFilterStockLevel] = useState<'all' | 'low' | 'critical'>('all');
+
+  // Estado de conectividad
+  const [isOnline, setIsOnline] = useState<boolean>(
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  const activeProducts = useMemo(() => products.filter((p) => !p.archivado), [products]);
+  const pendingDraftsCount = useMemo(() => drafts.filter((d) => !d.procesado).length, [drafts]);
 
   if (authLoading) {
     return (
@@ -95,7 +115,7 @@ export const App: React.FC = () => {
     return <LoginPage />;
   }
 
-  const lowStockCount = products.filter((p) => (p.cantidad || 0) < (p.stockMinimo || 5)).length;
+  const lowStockCount = activeProducts.filter((p) => (p.cantidad || 0) < (p.stockMinimo || 5)).length;
 
   const handleOpenNewProduct = () => {
     setProductToEdit(null);
@@ -122,29 +142,38 @@ export const App: React.FC = () => {
     setHistoryModalOpen(true);
   };
 
-  const handleOpenNewMovement = (type: MovementType = 'entrada', prod: Producto | null = null) => {
+  const handleOpenNewMovement = (type: 'entrada' | 'salida' = 'entrada', prod: Producto | null = null) => {
     setMovementDefaultType(type);
     setMovementPreselectedProduct(prod);
     setMovementModalOpen(true);
   };
 
-  const handlePromptDeleteProduct = (p: Producto) => {
-    setProductToDelete(p);
-    setConfirmDeleteOpen(true);
+  const handlePromptArchiveProduct = (p: Producto) => {
+    setProductToArchive(p);
+    setConfirmArchiveOpen(true);
   };
 
-  const handleExecuteDeleteProduct = async () => {
-    if (!productToDelete) return;
+  const handleExecuteArchiveProduct = async () => {
+    if (!productToArchive) return;
     try {
-      setDeleteLoading(true);
-      await removeProduct(productToDelete.id);
-      showToast(`Producto "${productToDelete.nombre}" eliminado`, 'success');
-      setConfirmDeleteOpen(false);
-      setProductToDelete(null);
+      setArchiveLoading(true);
+      await archiveProduct(productToArchive.id);
+      showToast(`Producto "${productToArchive.nombre}" archivado (historial conservado)`, 'success');
+      setConfirmArchiveOpen(false);
+      setProductToArchive(null);
     } catch (err: any) {
-      showToast(err.message || 'Error al eliminar el producto', 'error');
+      showToast(err.message || 'No se pudo archivar el producto', 'error');
     } finally {
-      setDeleteLoading(false);
+      setArchiveLoading(false);
+    }
+  };
+
+  const handleRestoreProduct = async (p: Producto) => {
+    try {
+      await restoreProduct(p.id);
+      showToast(`Producto "${p.nombre}" restaurado al inventario activo`, 'success');
+    } catch (err: any) {
+      showToast(err.message || 'No se pudo restaurar el producto', 'error');
     }
   };
 
@@ -183,6 +212,7 @@ export const App: React.FC = () => {
     productos: 'Existencias e Inventario',
     movimientos: 'Historial de Movimientos',
     notas: 'Recordatorios y Notas Rápidas',
+    ayuda: 'Ayuda y Guía de Uso',
   };
 
   const isLoadingData = prodLoading || movLoading || draftLoading;
@@ -197,12 +227,19 @@ export const App: React.FC = () => {
           if (s === 'productos') setFilterStockLevel('all');
         }}
         lowStockCount={lowStockCount}
-        draftsCount={drafts.length}
+        draftsCount={pendingDraftsCount}
       />
 
       {/* Main Container */}
       <div className="flex-1 flex flex-col min-w-0 pb-20 md:pb-8">
-        <Header title={sectionTitles[activeSection]} />
+        <Header title={sectionTitles[activeSection]} onOpenHelp={() => setActiveSection('ayuda')} />
+
+        {!isOnline && (
+          <div className="bg-amber-50 border-b border-amber-200 px-4 md:px-8 py-2.5 flex items-center gap-2 text-xs font-semibold text-amber-900">
+            <WifiOff className="w-4 h-4 text-amber-600 flex-shrink-0" />
+            <span>Sin conexión a internet. Podés consultar la Guía de Uso; evitá registrar movimientos hasta recuperar señal.</span>
+          </div>
+        )}
 
         <main className="flex-1 p-4 md:p-8 max-w-7xl w-full mx-auto">
           {isLoadingData ? (
@@ -213,7 +250,7 @@ export const App: React.FC = () => {
             <>
               {activeSection === 'inicio' && (
                 <DashboardView
-                  products={products}
+                  products={activeProducts}
                   movements={movements}
                   drafts={drafts}
                   onNavigate={setActiveSection}
@@ -234,7 +271,8 @@ export const App: React.FC = () => {
                   onAddProduct={handleOpenNewProduct}
                   onEditProduct={handleOpenEditProduct}
                   onAdjustProduct={handleOpenAdjust}
-                  onDeleteProduct={handlePromptDeleteProduct}
+                  onDeleteProduct={handlePromptArchiveProduct}
+                  onRestoreProduct={handleRestoreProduct}
                   onViewHistory={handleOpenHistory}
                   onViewDetail={handleOpenDetail}
                 />
@@ -251,7 +289,7 @@ export const App: React.FC = () => {
               {activeSection === 'notas' && (
                 <QuickNotesPanel
                   drafts={drafts}
-                  products={products}
+                  products={activeProducts}
                   onAddDraft={async (t) => {
                     await createDraft(t);
                   }}
@@ -259,6 +297,8 @@ export const App: React.FC = () => {
                   onProcessDraft={processDraft}
                 />
               )}
+
+              {activeSection === 'ayuda' && <HelpGuideView />}
             </>
           )}
         </main>
@@ -288,7 +328,7 @@ export const App: React.FC = () => {
           if (s === 'productos') setFilterStockLevel('all');
         }}
         lowStockCount={lowStockCount}
-        draftsCount={drafts.length}
+        draftsCount={pendingDraftsCount}
       />
 
       {/* Modales de Producto */}
@@ -324,7 +364,7 @@ export const App: React.FC = () => {
       <MovementFormModal
         isOpen={movementModalOpen}
         onClose={() => setMovementModalOpen(false)}
-        products={products}
+        products={activeProducts}
         defaultType={movementDefaultType}
         preselectedProduct={movementPreselectedProduct}
         onSubmit={async (data) => {
@@ -332,28 +372,28 @@ export const App: React.FC = () => {
         }}
       />
 
-      {/* Confirmación Eliminar Producto */}
+      {/* Confirmación Archivar Producto */}
       <ConfirmModal
-        isOpen={confirmDeleteOpen}
-        title="¿Eliminar producto?"
-        message={`Se eliminará "${productToDelete?.nombre}" y todo su historial de movimientos asociados. Esta acción no se puede deshacer.`}
-        confirmLabel="Eliminar Definitivamente"
-        variant="danger"
-        loading={deleteLoading}
-        onConfirm={handleExecuteDeleteProduct}
-        onCancel={() => setConfirmDeleteOpen(false)}
+        isOpen={confirmArchiveOpen}
+        title="¿Archivar producto?"
+        message={`"${productToArchive?.nombre}" se ocultará del inventario habitual, conservando todo su historial y movimientos. Solo se pueden archivar productos con stock en 0. Podrás restaurarlo cuando quieras.`}
+        confirmLabel="Archivar Producto"
+        variant="warning"
+        loading={archiveLoading}
+        onConfirm={handleExecuteArchiveProduct}
+        onCancel={() => setConfirmArchiveOpen(false)}
       />
 
       {/* Confirmación Revertir Movimiento */}
       <ConfirmModal
         isOpen={confirmRevertOpen}
         title="¿Revertir este movimiento?"
-        message={`Revertir este movimiento ${
-          movementToRevert?.tipo === 'entrada'
+        message={`Se creará un movimiento compensatorio (sin borrar el historial original) que ${
+          movementToRevert?.tipo === 'entrada' || movementToRevert?.tipo === 'ajuste_positivo'
             ? `restará ${movementToRevert?.cantidad} unidades del stock de "${movementToRevert?.productoNombre}".`
             : `devolverá ${movementToRevert?.cantidad} unidades al stock de "${movementToRevert?.productoNombre}".`
         }`}
-        confirmLabel="Confirmar y Revertir"
+        confirmLabel="Confirmar Reversión"
         variant="warning"
         loading={revertLoading}
         onConfirm={handleExecuteRevertMovement}

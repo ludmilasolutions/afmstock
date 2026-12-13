@@ -1,9 +1,7 @@
 rules_version = '2';
 
-// AFM STOCK — Reglas Simplificadas de Cloud Firestore (Misión 01.1)
-// Modelo definitivo: cuenta única compartida autorizada por UID de Firebase Auth.
-// Sin roles diferenciados, sin lecturas extra en Firestore (óptimo para Plan Spark).
-// IMPORTANTE: Reemplazar el UID autorizado con el UID confirmado por el responsable antes de desplegar.
+// AFM STOCK — Reglas de Integridad y Seguridad de Cloud Firestore (Misión 02)
+// Autorización exclusiva por UID de cuenta compartida + validación atómica cruzada con getAfter().
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -30,11 +28,38 @@ service cloud.firestore {
     }
 
     function isValidMovementType(tipo) {
-      return tipo == 'entrada' || tipo == 'salida' || tipo == 'creacion';
+      return tipo == 'entrada'
+        || tipo == 'salida'
+        || tipo == 'creacion'
+        || tipo == 'ajuste_positivo'
+        || tipo == 'ajuste_negativo'
+        || tipo == 'reversion';
     }
 
     function isValidHistoryType(tipo) {
-      return tipo == 'creacion' || tipo == 'edicion' || tipo == 'ajuste';
+      return tipo == 'creacion'
+        || tipo == 'edicion'
+        || tipo == 'ajuste'
+        || tipo == 'archivado'
+        || tipo == 'restauracion';
+    }
+
+    // Verifica atómicamente mediante getAfter() que el cambio de stock esté respaldado
+    // por un movimiento NUEVO creado en la misma transacción, coherente en producto y saldos.
+    function hasValidAtomicMovement(productoId) {
+      let movId = request.resource.data.ultimoMovimientoId;
+      let prevMovId = resource.data.get('ultimoMovimientoId', '');
+      let movPath = /databases/$(database)/documents/movimientos/$(movId);
+      let movAfter = getAfter(movPath).data;
+
+      return movId is string
+        && movId.size() > 0
+        && movId != prevMovId
+        && !exists(movPath)
+        && movAfter.productoId == productoId
+        && movAfter.stockAnterior == resource.data.cantidad
+        && movAfter.stockPosterior == request.resource.data.cantidad
+        && isPositiveNumber(movAfter.cantidad);
     }
 
     // =========================================================================
@@ -48,36 +73,64 @@ service cloud.firestore {
         && request.resource.data.nombre is string
         && request.resource.data.nombre.size() > 0
         && isNonNegativeNumber(request.resource.data.cantidad)
-        && (!request.resource.data.keys().hasAny(['stockMinimo']) || isNonNegativeNumber(request.resource.data.stockMinimo));
+        && (!request.resource.data.keys().hasAny(['stockMinimo']) || isNonNegativeNumber(request.resource.data.stockMinimo))
+        && (
+          request.resource.data.cantidad == 0
+          || (
+            request.resource.data.ultimoMovimientoId is string
+            && request.resource.data.ultimoMovimientoId.size() > 0
+            && existsAfter(/databases/$(database)/documents/movimientos/$(request.resource.data.ultimoMovimientoId))
+          )
+        );
 
       allow update: if isAuthorizedAccount()
         && request.resource.data.keys().hasAll(['nombre', 'cantidad'])
         && request.resource.data.nombre is string
         && request.resource.data.nombre.size() > 0
         && isNonNegativeNumber(request.resource.data.cantidad)
-        && (!request.resource.data.keys().hasAny(['stockMinimo']) || isNonNegativeNumber(request.resource.data.stockMinimo));
+        && (!request.resource.data.keys().hasAny(['stockMinimo']) || isNonNegativeNumber(request.resource.data.stockMinimo))
+        // Archivado preventivo: no archivar productos con stock != 0
+        && (request.resource.data.get('archivado', false) == false || request.resource.data.cantidad == 0)
+        // Si cambia `cantidad`, exigir movimiento atómico nuevo verificado con getAfter()
+        && (
+          request.resource.data.cantidad == resource.data.cantidad
+          || hasValidAtomicMovement(productoId)
+        );
 
-      allow delete: if isAuthorizedAccount();
+      // Eliminación física prohibida (usar archivado recuperable)
+      allow delete: if false;
     }
 
     // =========================================================================
-    // COLECCIÓN: movimientos
+    // COLECCIÓN: movimientos (Inmutables, sin borrado físico)
     // =========================================================================
     match /movimientos/{movimientoId} {
       allow read: if isAuthorizedAccount();
 
       allow create: if isAuthorizedAccount()
-        && request.resource.data.keys().hasAll(['productoId', 'tipo', 'cantidad'])
+        && request.resource.data.keys().hasAll(['productoId', 'tipo', 'cantidad', 'stockAnterior', 'stockPosterior'])
         && request.resource.data.productoId is string
         && request.resource.data.productoId.size() > 0
         && isValidMovementType(request.resource.data.tipo)
-        && isPositiveNumber(request.resource.data.cantidad);
+        && isPositiveNumber(request.resource.data.cantidad)
+        && isNonNegativeNumber(request.resource.data.stockAnterior)
+        && isNonNegativeNumber(request.resource.data.stockPosterior)
+        && (
+          // Coherencia entre producto actualizado y movimiento creado
+          getAfter(/databases/$(database)/documents/productos/$(request.resource.data.productoId)).data.cantidad == request.resource.data.stockPosterior
+        );
 
-      // Inmutable: los movimientos no pueden editarse retroactivamente
-      allow update: if false;
+      // Solo se permite marcar una única vez como revertido junto con la creación del movimiento compensatorio
+      allow update: if isAuthorizedAccount()
+        && resource.data.get('revertido', false) == false
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revertido', 'revertidoPorId'])
+        && request.resource.data.revertido == true
+        && request.resource.data.revertidoPorId is string
+        && request.resource.data.revertidoPorId.size() > 0
+        && existsAfter(/databases/$(database)/documents/movimientos/$(request.resource.data.revertidoPorId));
 
-      // Compatible con revertMovement actual (se endurecerá en Misión 02)
-      allow delete: if isAuthorizedAccount();
+      // Eliminación física prohibida (usar reversión compensatoria)
+      allow delete: if false;
     }
 
     // =========================================================================
@@ -105,11 +158,15 @@ service cloud.firestore {
         && request.resource.data.texto is string
         && request.resource.data.texto.size() > 0;
 
-      allow update, delete: if isAuthorizedAccount();
+      // Impedir reprocesar un borrador ya procesado
+      allow update: if isAuthorizedAccount()
+        && resource.data.get('procesado', false) == false;
+
+      allow delete: if isAuthorizedAccount();
     }
 
     // =========================================================================
-    // COLECCIÓN: usuarios (Bloqueada al cliente — impide autoautorización)
+    // COLECCIÓN: usuarios (Bloqueada al cliente)
     // =========================================================================
     match /usuarios/{userId} {
       allow read, write: if false;

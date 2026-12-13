@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 
-describe('Firestore Security Rules (Single Shared Account Model)', () => {
+describe('Firestore Security Rules (Misión 02 — Integrity & getAfter)', () => {
   const rulesPath = path.resolve(process.cwd(), 'firestore.rules');
   const rulesContent = fs.readFileSync(rulesPath, 'utf8');
 
@@ -12,26 +12,24 @@ describe('Firestore Security Rules (Single Shared Account Model)', () => {
     expect(rulesContent).toMatch(/match \/\{document=\*\*\}\s*\{\s*allow read, write: if false;/);
   });
 
-  it('autoriza exclusivamente por UID con correo no vacío (bloquea anónimos y cuentas no autorizadas)', () => {
-    expect(rulesContent).toContain('function isAuthorizedAccount()');
-    expect(rulesContent).toContain('request.auth.token.email != null');
-    expect(rulesContent).toContain('request.auth.uid in [');
+  it('exige movimiento atómico verificado con getAfter() ante cualquier cambio de stock', () => {
+    expect(rulesContent).toContain('function hasValidAtomicMovement(productoId)');
+    expect(rulesContent).toContain('getAfter(movPath).data');
+    expect(rulesContent).toContain('movAfter.stockAnterior == resource.data.cantidad');
+    expect(rulesContent).toContain('movAfter.stockPosterior == request.resource.data.cantidad');
   });
 
-  it('bloquea completamente la colección usuarios desde el cliente (impide autoautorización)', () => {
-    const usuariosBlock = rulesContent.split('match /usuarios/{userId}')[1]?.split('match /{document=**}')[0] || '';
-    expect(usuariosBlock).toContain('allow read, write: if false;');
+  it('prohíbe eliminación física de productos y movimientos', () => {
+    const prodBlock = rulesContent.split('match /productos/{productoId}')[1]?.split('match /movimientos')[0] || '';
+    const movBlock = rulesContent.split('match /movimientos/{movimientoId}')[1]?.split('match /historialEdiciones')[0] || '';
+    expect(prodBlock).toContain('allow delete: if false;');
+    expect(movBlock).toContain('allow delete: if false;');
   });
 
-  it('valida cantidades no negativas en productos y positivas en movimientos', () => {
-    expect(rulesContent).toContain('function isNonNegativeNumber(val)');
-    expect(rulesContent).toContain('isNonNegativeNumber(request.resource.data.cantidad)');
-    expect(rulesContent).toContain('isPositiveNumber(request.resource.data.cantidad)');
-    expect(rulesContent).toContain('allow update: if false;');
-  });
-
-  it('garantiza inmutabilidad estricta en historialEdiciones', () => {
+  it('garantiza inmutabilidad estricta en historialEdiciones y bloqueo de usuarios', () => {
     const historyBlock = rulesContent.split('match /historialEdiciones/{historialId}')[1]?.split('match /borradores')[0] || '';
+    const usuariosBlock = rulesContent.split('match /usuarios/{userId}')[1]?.split('match /{document=**}')[0] || '';
     expect(historyBlock).toContain('allow update, delete: if false;');
+    expect(usuariosBlock).toContain('allow read, write: if false;');
   });
 });

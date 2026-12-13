@@ -2,7 +2,7 @@ import React from 'react';
 import { Producto } from '@/types/product';
 import { SearchEngine } from '@/search/searchEngine';
 import { Badge } from '@/components/common/Badge';
-import { SlidersHorizontal, Edit3, Trash2, History, ExternalLink, ArrowUpDown } from 'lucide-react';
+import { SlidersHorizontal, Edit3, Archive, RotateCcw, History, ExternalLink, ArrowUpDown } from 'lucide-react';
 
 interface ProductTableProps {
   products: Producto[];
@@ -13,6 +13,7 @@ interface ProductTableProps {
   onAdjust: (p: Producto) => void;
   onEdit: (p: Producto) => void;
   onDelete: (p: Producto) => void;
+  onRestore?: (p: Producto) => void;
   onViewHistory: (p: Producto) => void;
   onViewDetail: (p: Producto) => void;
 }
@@ -26,6 +27,7 @@ export const ProductTable: React.FC<ProductTableProps> = ({
   onAdjust,
   onEdit,
   onDelete,
+  onRestore,
   onViewHistory,
   onViewDetail,
 }) => {
@@ -129,38 +131,54 @@ export const ProductTable: React.FC<ProductTableProps> = ({
                   {/* Acciones - H-A11Y-04: aria-label en todos los botones */}
                   <td className="py-3 px-4 text-right whitespace-nowrap">
                     <div className="flex items-center justify-end gap-1">
-                      <button
-                        onClick={() => onAdjust(p)}
-                        title="Ajustar Stock Rápido"
-                        aria-label={`Ajustar stock rápido de ${p.nombre}`}
-                        className="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer"
-                      >
-                        <SlidersHorizontal className="w-4 h-4" />
-                      </button>
-                      <button
-                        onClick={() => onEdit(p)}
-                        title="Editar Producto"
-                        aria-label={`Editar ficha de ${p.nombre}`}
-                        className="p-1.5 text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors cursor-pointer"
-                      >
-                        <Edit3 className="w-4 h-4" />
-                      </button>
-                      <button
-                        onClick={() => onViewHistory(p)}
-                        title="Ver Historial"
-                        aria-label={`Ver historial de ${p.nombre}`}
-                        className="p-1.5 text-slate-600 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
-                      >
-                        <History className="w-4 h-4" />
-                      </button>
-                      <button
-                        onClick={() => onDelete(p)}
-                        title="Eliminar Producto"
-                        aria-label={`Eliminar producto ${p.nombre}`}
-                        className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      {p.archivado ? (
+                        onRestore && (
+                          <button
+                            onClick={() => onRestore(p)}
+                            title="Restaurar Producto"
+                            aria-label={`Restaurar producto ${p.nombre}`}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 rounded-lg border border-indigo-200 transition-colors cursor-pointer"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            <span>Restaurar</span>
+                          </button>
+                        )
+                      ) : (
+                        <>
+                          <button
+                            onClick={() => onAdjust(p)}
+                            title="Ajustar Stock Rápido"
+                            aria-label={`Ajustar stock rápido de ${p.nombre}`}
+                            className="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer"
+                          >
+                            <SlidersHorizontal className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => onEdit(p)}
+                            title="Editar Producto"
+                            aria-label={`Editar ficha de ${p.nombre}`}
+                            className="p-1.5 text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors cursor-pointer"
+                          >
+                            <Edit3 className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => onViewHistory(p)}
+                            title="Ver Historial"
+                            aria-label={`Ver historial de ${p.nombre}`}
+                            className="p-1.5 text-slate-600 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+                          >
+                            <History className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => onDelete(p)}
+                            title="Archivar Producto"
+                            aria-label={`Archivar producto ${p.nombre}`}
+                            className="p-1.5 text-slate-400 hover:text-amber-700 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer"
+                          >
+                            <Archive className="w-4 h-4" />
+                          </button>
+                        </>
+                      )}
                     </div>
                   </td>
                 </tr>

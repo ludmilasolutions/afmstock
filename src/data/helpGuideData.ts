@@ -1,0 +1,195 @@
+export interface HelpStep {
+  title: string;
+  detail: string;
+}
+
+export interface HelpArticle {
+  id: string;
+  category: string;
+  title: string;
+  summary: string;
+  steps?: HelpStep[];
+  example?: string;
+  tip?: string;
+  keywords: string[];
+}
+
+export const HELP_CATEGORIES = [
+  'Primeros pasos',
+  'Productos e inventario',
+  'Movimientos y ajustes',
+  'Historial y notas',
+  'Problemas frecuentes',
+] as const;
+
+export type HelpCategory = (typeof HELP_CATEGORIES)[number];
+
+/**
+ * Guía de uso local (sin lecturas a Firestore, disponible offline vía PWA).
+ * Diseñada para ampliarse en futuras misiones (duplicados, cajas, traslados, QR, Xprinter, sectores, conteo).
+ */
+export const HELP_ARTICLES: HelpArticle[] = [
+  {
+    id: 'primeros-pasos',
+    category: 'Primeros pasos',
+    title: 'Cómo empezar a usar AFM STOCK',
+    summary: 'AFM STOCK controla exclusivamente las existencias físicas del depósito de Ferretería Carnevale.',
+    steps: [
+      { title: 'Ingresá con la cuenta del depósito', detail: 'Usá el correo y contraseña compartidos. Podés tener la sesión abierta en varias computadoras y celulares a la vez.' },
+      { title: 'Usá el menú lateral (PC) o inferior (celular)', detail: 'Tenés acceso directo a Inicio, Inventario, Movimientos, Notas Rápidas y esta Ayuda.' },
+      { title: 'Regla de oro del depósito', detail: 'El stock solo se cambia cuando entra o sale mercadería físicamente.' },
+    ],
+    tip: 'Si olvidaste la contraseña, tocá "¿Olvidaste tu contraseña?" en la pantalla de ingreso.',
+    keywords: ['inicio', 'login', 'sesion', 'cuenta', 'empezar', 'celular', 'pc'],
+  },
+  {
+    id: 'busqueda-productos',
+    category: 'Productos e inventario',
+    title: 'Buscar un producto rápidamente',
+    summary: 'Encontrá cualquier artículo del depósito por nombre, código, marca o categoría.',
+    steps: [
+      { title: 'Escribí en el buscador superior', detail: 'No hace falta poner tildes ni mayúsculas: buscar "cano" encuentra "Caño Termofusión".' },
+      { title: 'Usá varias palabras en cualquier orden', detail: 'Por ejemplo, "cinta 20m negra" encuentra "Cinta Aisladora 20m Negra".' },
+      { title: 'Combiná con filtros', detail: 'Podés filtrar por Stock Bajo, Sin Stock, Archivados o por categoría.' },
+    ],
+    example: 'Ejemplo: si buscás "PROD-0042" o "phillips 1/2", el sistema te muestra primero las coincidencias exactas.',
+    keywords: ['buscar', 'buscador', 'codigo', 'sku', 'filtro', 'categoria', 'tilde', 'ñ'],
+  },
+  {
+    id: 'crear-editar-producto',
+    category: 'Productos e inventario',
+    title: 'Crear y editar productos',
+    summary: 'Cargá artículos nuevos o actualizá su ubicación, marca, proveedor o stock mínimo.',
+    steps: [
+      { title: 'Tocá "Nuevo Producto"', detail: 'Completá al menos el nombre. Si dejás el código vacío, se genera automáticamente (PROD-XXXX).' },
+      { title: 'Para editar datos', detail: 'Usá el icono del lápiz en la fila o tarjeta del producto.' },
+      { title: 'El stock no se edita desde la ficha', detail: 'Para cambiar cantidades usá siempre Entradas, Salidas o Ajuste Rápido.' },
+    ],
+    example: 'Ejemplo: para cambiar la ubicación de "Estante A2" a "Sector 2 - Estante B1", tocá el lápiz y guardá.',
+    keywords: ['nuevo', 'crear', 'editar', 'ficha', 'ubicacion', 'marca', 'proveedor', 'stock minimo'],
+  },
+  {
+    id: 'archivar-restaurar',
+    category: 'Productos e inventario',
+    title: 'Archivar y recuperar productos',
+    summary: 'Los productos ya no se borran definitivamente: se archivan para conservar todo su historial.',
+    steps: [
+      { title: 'Verificá que el stock esté en 0', detail: 'Por seguridad, solo se pueden archivar productos con 0 unidades.' },
+      { title: 'Tocá el icono de archivar', detail: 'El producto desaparece de la lista habitual pero conserva sus movimientos e historial.' },
+      { title: 'Recuperar un producto archivado', detail: 'Activá el filtro "Archivados" en Inventario y tocá "Restaurar".' },
+    ],
+    tip: 'Si un producto tiene stock mayor a 0, primero registrá su salida o ajustalo a 0 antes de archivarlo.',
+    keywords: ['archivar', 'eliminar', 'borrar', 'restaurar', 'recuperar', 'ocultar'],
+  },
+  {
+    id: 'entradas-mercaderia',
+    category: 'Movimientos y ajustes',
+    title: 'Registrar entradas de mercadería',
+    summary: 'Sumá unidades al depósito cuando recibís mercadería físicamente.',
+    steps: [
+      { title: 'Tocá "Registrar Entrada"', detail: 'Desde Inicio o desde la pantalla de Movimientos.' },
+      { title: 'Elegí el producto y escribí la cantidad', detail: 'Podés borrar y escribir el número libremente.' },
+      { title: 'Agregá una nota opcional y confirmá', detail: 'Por ejemplo: "Remito proveedor 4521".' },
+    ],
+    example: 'Ejemplo: llegan 50 cajas de tornillos → Entrada de 50 unidades → el stock pasa automáticamente de 10 a 60.',
+    keywords: ['entrada', 'ingresar', 'sumar', 'recibir', 'mercaderia', 'remito'],
+  },
+  {
+    id: 'salidas-mercaderia',
+    category: 'Movimientos y ajustes',
+    title: 'Registrar salidas de mercadería',
+    summary: 'Descontá unidades cuando retirás mercadería del depósito.',
+    steps: [
+      { title: 'Tocá "Registrar Salida"', detail: 'Elegí el producto y verificá el stock disponible que aparece en pantalla.' },
+      { title: 'Ingresá la cantidad a retirar', detail: 'El sistema impide retirar más unidades de las disponibles (nunca queda stock negativo).' },
+      { title: 'Confirmá la salida', detail: 'Queda registrada al instante con fecha y saldo anterior/posterior.' },
+    ],
+    example: 'Ejemplo: retiro de 4 rollos de cable para llevar a la ferretería → Salida de 4 unidades.',
+    keywords: ['salida', 'retiro', 'sacar', 'restar', 'descontar', 'negativo'],
+  },
+  {
+    id: 'ajustes-stock',
+    category: 'Movimientos y ajustes',
+    title: 'Hacer un ajuste rápido de stock',
+    summary: 'Usalo cuando contás físicamente un producto y la cantidad real difiere del sistema.',
+    steps: [
+      { title: 'Tocá "Ajustar" en el producto', detail: 'Verás el stock actual del sistema.' },
+      { title: 'Ingresá el stock real contado', detail: 'El sistema calcula automáticamente la diferencia (+ o -).' },
+      { title: 'Escribí el motivo y confirmá', detail: 'Se genera un movimiento de ajuste y queda guardado en el historial.' },
+    ],
+    example: 'Ejemplo: el sistema dice 12 pinceles pero contaste 10 → ponés 10 y motivo "Conteo físico".',
+    keywords: ['ajuste', 'ajustar', 'conteo', 'diferencia', 'corregir', 'rotura'],
+  },
+  {
+    id: 'revertir-movimientos',
+    category: 'Movimientos y ajustes',
+    title: 'Revertir un movimiento equivocado',
+    summary: 'Si cargaste una entrada o salida por error, podés revertirla sin perder el historial.',
+    steps: [
+      { title: 'Buscá el movimiento en la lista', detail: 'Tocá el botón "Revertir" en la fila o tarjeta.' },
+      { title: 'Confirmá el motivo de la reversión', detail: 'El sistema crea un movimiento compensatorio y marca el original como "Revertido".' },
+    ],
+    tip: 'Si querés revertir una entrada de 20 unidades pero ya salieron 15 (quedan 5), el sistema lo bloquea para evitar stock negativo.',
+    keywords: ['revertir', 'reversion', 'deshacer', 'error', 'equivocado', 'anular'],
+  },
+  {
+    id: 'historial-producto',
+    category: 'Historial y notas',
+    title: 'Consultar el historial de un producto',
+    summary: 'Revisá todos los movimientos y cambios de ficha de cualquier artículo.',
+    steps: [
+      { title: 'Tocá el icono de reloj en el producto', detail: 'Se abre la ventana de Historial.' },
+      { title: 'Pestaña Movimientos', detail: 'Muestra entradas, salidas, ajustes y reversiones con fechas y cantidades.' },
+      { title: 'Pestaña Auditoría de Cambios', detail: 'Muestra ediciones de nombre, ubicación, stock mínimo, archivado y restauraciones.' },
+    ],
+    keywords: ['historial', 'auditoria', 'cambios', 'trazabilidad', 'reloj'],
+  },
+  {
+    id: 'notas-rapidas',
+    category: 'Historial y notas',
+    title: 'Usar Notas Rápidas y borradores',
+    summary: 'Anotá un recordatorio breve si estás ocupado y convertilo en movimiento después.',
+    steps: [
+      { title: 'Escribí la nota en lenguaje normal', detail: 'Por ejemplo: "Llevé 3 cintas aisladoras para mostrador".' },
+      { title: 'Aplicá la sugerencia o procesá manualmente', detail: 'El sistema detecta producto y cantidad. Al procesarla, queda marcada como procesada para no duplicarla.' },
+    ],
+    tip: 'Una nota solo modifica el stock cuando tocás "Aplicar" o "Procesar Stock".',
+    keywords: ['notas', 'borradores', 'recordatorio', 'aplicar', 'procesar'],
+  },
+  {
+    id: 'exportar-csv',
+    category: 'Historial y notas',
+    title: 'Exportar el inventario a Excel / CSV',
+    summary: 'Descargá una planilla actualizada con el listado del depósito.',
+    steps: [
+      { title: 'Entrá a Inventario', detail: 'Tocá el botón "Exportar" al lado del buscador.' },
+      { title: 'Abrí el archivo descargado', detail: 'Se guarda como stock_AAAA-MM-DD.csv con la fecha de Argentina, listo para abrir en Excel.' },
+    ],
+    keywords: ['exportar', 'csv', 'excel', 'planilla', 'descargar'],
+  },
+  {
+    id: 'problemas-conexion',
+    category: 'Problemas frecuentes',
+    title: 'Sin internet o corte de conexión',
+    summary: 'Qué hacer si se corta internet mientras registrás un movimiento.',
+    steps: [
+      { title: 'No repitas la carga sin revisar', detail: 'Si el botón quedó cargando o apareció un error de conexión, esperá a que vuelva internet.' },
+      { title: 'Reintentá con tranquilidad', detail: 'El sistema protege contra duplicaciones: si la operación ya se había guardado, no se sumará ni restará dos veces.' },
+      { title: 'Confirmá en Movimientos', detail: 'Verificá en el historial si la operación quedó registrada antes de iniciar una nueva.' },
+    ],
+    tip: 'Esta guía de ayuda funciona incluso sin conexión una vez abierta la app.',
+    keywords: ['internet', 'conexion', 'offline', 'corte', 'error', 'duplicado', 'doble clic'],
+  },
+  {
+    id: 'problemas-comunes',
+    category: 'Problemas frecuentes',
+    title: 'Preguntas y problemas frecuentes',
+    summary: 'Soluciones rápidas a las dudas más comunes del día a día.',
+    steps: [
+      { title: 'No encuentro un producto', detail: 'Verificá que no tengas un filtro activo ("Stock Bajo" o una categoría) ni que esté en "Archivados".' },
+      { title: 'No me deja archivar un producto', detail: 'Comprobá que su stock sea exactamente 0.' },
+      { title: 'La app no muestra una actualización reciente', detail: 'Recargá la página (F5 en PC o cerrá y abrí la app en el celular).' },
+    ],
+    keywords: ['problema', 'ayuda', 'no encuentro', 'no deja', 'actualizar', 'pwa', 'cache'],
+  },
+];

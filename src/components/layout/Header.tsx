@@ -1,13 +1,14 @@
 import React from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { IS_EMULATOR } from '@/services/firebase/config';
-import { Package, LogOut, User } from 'lucide-react';
+import { Package, LogOut, User, HelpCircle } from 'lucide-react';
 
 interface HeaderProps {
   title: string;
+  onOpenHelp?: () => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({ title }) => {
+export const Header: React.FC<HeaderProps> = ({ title, onOpenHelp }) => {
   const { user, logout } = useAuth();
 
   return (
@@ -24,7 +25,18 @@ export const Header: React.FC<HeaderProps> = ({ title }) => {
         )}
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2 sm:gap-3">
+        {onOpenHelp && (
+          <button
+            onClick={onOpenHelp}
+            title="Ayuda y guía de uso"
+            aria-label="Abrir ayuda y guía de uso"
+            className="p-2 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-xl transition-colors cursor-pointer"
+          >
+            <HelpCircle className="w-4 h-4" />
+          </button>
+        )}
+
         {user && (
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-600 bg-white py-1.5 px-3.5 rounded-full border border-slate-200 shadow-2xs">
             <User className="w-3.5 h-3.5 text-slate-500" />

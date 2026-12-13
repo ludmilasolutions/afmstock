@@ -9,11 +9,12 @@ import { Search, Plus, Download, X } from 'lucide-react';
 interface ProductsViewProps {
   products: Producto[];
   initialCategory?: string;
-  initialStockFilter?: 'all' | 'low' | 'critical';
+  initialStockFilter?: 'all' | 'low' | 'critical' | 'archived';
   onAddProduct: () => void;
   onEditProduct: (p: Producto) => void;
   onAdjustProduct: (p: Producto) => void;
   onDeleteProduct: (p: Producto) => void;
+  onRestoreProduct?: (p: Producto) => void;
   onViewHistory: (p: Producto) => void;
   onViewDetail: (p: Producto) => void;
 }
@@ -26,12 +27,13 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
   onEditProduct,
   onAdjustProduct,
   onDeleteProduct,
+  onRestoreProduct,
   onViewHistory,
   onViewDetail,
 }) => {
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState(initialCategory);
-  const [stockFilter, setStockFilter] = useState<'all' | 'low' | 'critical'>(initialStockFilter);
+  const [stockFilter, setStockFilter] = useState<'all' | 'low' | 'critical' | 'archived'>(initialStockFilter);
   const [sortField, setSortField] = useState<'nombre' | 'cantidad' | 'codigo'>('nombre');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
 
@@ -44,9 +46,14 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
     return Array.from(set).sort((a, b) => a.localeCompare(b, 'es'));
   }, [products]);
 
+  const activeCount = useMemo(() => products.filter((p) => !p.archivado).length, [products]);
+  const archivedCount = useMemo(() => products.filter((p) => p.archivado === true).length, [products]);
+
   // Filtrado y búsqueda íntegra sin límites artificiales
   const filteredProducts = useMemo(() => {
-    let result = products;
+    let result = stockFilter === 'archived'
+      ? products.filter((p) => p.archivado === true)
+      : products.filter((p) => !p.archivado);
 
     // 1. Filtro por categoría (se aplica primero para acotar el universo)
     if (selectedCategory) {
@@ -169,7 +176,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                   : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
               }`}
             >
-              Todos ({products.length})
+              Todos ({activeCount})
             </button>
             <button
               onClick={() => setStockFilter('low')}
@@ -191,6 +198,18 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
             >
               Sin Stock
             </button>
+            {archivedCount > 0 && (
+              <button
+                onClick={() => setStockFilter('archived')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                  stockFilter === 'archived'
+                    ? 'bg-slate-700 text-white shadow-xs'
+                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                Archivados ({archivedCount})
+              </button>
+            )}
 
             {categories.length > 0 && <span className="text-slate-300 font-light select-none">|</span>}
 
@@ -256,6 +275,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
               onAdjust={onAdjustProduct}
               onEdit={onEditProduct}
               onDelete={onDeleteProduct}
+              onRestore={onRestoreProduct}
               onViewHistory={onViewHistory}
               onViewDetail={onViewDetail}
             />
@@ -270,6 +290,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                 onAdjust={onAdjustProduct}
                 onEdit={onEditProduct}
                 onDelete={onDeleteProduct}
+                onRestore={onRestoreProduct}
                 onViewHistory={onViewHistory}
                 onViewDetail={onViewDetail}
               />

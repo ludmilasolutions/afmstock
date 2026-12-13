@@ -3,8 +3,8 @@ import { Modal } from '@/components/common/Modal';
 import { Button } from '@/components/common/Button';
 import { Input } from '@/components/common/Input';
 import { Producto } from '@/types/product';
-import { MovementType } from '@/types/movement';
 import { SearchEngine } from '@/search/searchEngine';
+import { generateOperationId } from '@/services/inventoryTransactionService';
 import { useToast } from '@/context/ToastContext';
 import { ArrowDownCircle, ArrowUpCircle, Search } from 'lucide-react';
 
@@ -12,9 +12,9 @@ interface MovementFormModalProps {
   isOpen: boolean;
   onClose: () => void;
   products: Producto[];
-  defaultType?: MovementType;
+  defaultType?: 'entrada' | 'salida';
   preselectedProduct?: Producto | null;
-  onSubmit: (data: { productoId: string; tipo: MovementType; cantidad: number; nota?: string }) => Promise<void>;
+  onSubmit: (data: { productoId: string; tipo: 'entrada' | 'salida'; cantidad: number; nota?: string; operationId?: string }) => Promise<void>;
 }
 
 export const MovementFormModal: React.FC<MovementFormModalProps> = ({
@@ -26,13 +26,14 @@ export const MovementFormModal: React.FC<MovementFormModalProps> = ({
   onSubmit,
 }) => {
   const { showToast } = useToast();
-  const [tipo, setTipo] = useState<MovementType>(defaultType);
+  const [tipo, setTipo] = useState<'entrada' | 'salida'>(defaultType);
   const [selectedProduct, setSelectedProduct] = useState<Producto | null>(preselectedProduct);
   const [searchProd, setSearchProd] = useState('');
   const [cantidad, setCantidad] = useState<string>('');
   const [nota, setNota] = useState('');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [operationId, setOperationId] = useState<string>(() => generateOperationId('mov'));
 
   useEffect(() => {
     setTipo(defaultType);
@@ -46,6 +47,7 @@ export const MovementFormModal: React.FC<MovementFormModalProps> = ({
     setCantidad('');
     setNota('');
     setIsDropdownOpen(false);
+    setOperationId(generateOperationId('mov'));
   }, [defaultType, preselectedProduct, isOpen]);
 
   const searchResults = useMemo(() => {
@@ -88,6 +90,7 @@ export const MovementFormModal: React.FC<MovementFormModalProps> = ({
         tipo,
         cantidad: parsedCantidad,
         nota: nota.trim() || undefined,
+        operationId,
       });
       showToast(
         `${tipo === 'entrada' ? 'Entrada' : 'Salida'} de ${parsedCantidad} u. registrada para ${selectedProduct.nombre}`,

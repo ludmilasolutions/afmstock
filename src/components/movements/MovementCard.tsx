@@ -9,8 +9,10 @@ interface MovementCardProps {
 }
 
 export const MovementCard: React.FC<MovementCardProps> = ({ movement, onRevert }) => {
-  const isEntrada = movement.tipo === 'entrada';
+  const isEntrada = movement.tipo === 'entrada' || movement.tipo === 'ajuste_positivo';
   const isCreacion = movement.tipo === 'creacion';
+  const isReversion = movement.tipo === 'reversion';
+  const canRevert = !isCreacion && !isReversion && !movement.revertido;
 
   return (
     <div className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-xs flex items-center justify-between gap-3">
@@ -52,7 +54,7 @@ export const MovementCard: React.FC<MovementCardProps> = ({ movement, onRevert }
           {movement.cantidad}
         </span>
 
-        {movement.tipo !== 'creacion' && (
+        {canRevert && (
           <button
             onClick={() => onRevert(movement)}
             title="Revertir movimiento"

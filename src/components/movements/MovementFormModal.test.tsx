@@ -48,6 +48,7 @@ describe('MovementFormModal Component', () => {
         tipo: 'entrada',
         cantidad: 7,
         nota: undefined,
+        operationId: expect.stringMatching(/^mov_/),
       });
     });
 

@@ -5,17 +5,22 @@ import {
   getDoc,
   addDoc,
   updateDoc,
-  deleteDoc,
   query,
   where,
   onSnapshot,
-  writeBatch,
   runTransaction,
   serverTimestamp,
   Firestore,
 } from 'firebase/firestore';
 import { db } from './firebase/config';
 import { Producto, ProductoInput } from '@/types/product';
+import {
+  executeAdjustStock,
+  executeArchiveProduct,
+  executeRestoreProduct,
+  generateOperationId,
+  INVENTORY_SCHEMA_VERSION,
+} from './inventoryTransactionService';
 
 /**
  * Adaptador seguro para documentos de Firestore a la interfaz Producto
@@ -32,6 +37,10 @@ export function mapDocToProducto(id: string, data: Record<string, any>): Product
     proveedor: data.proveedor ? String(data.proveedor).trim() : undefined,
     notas: data.notas ? String(data.notas).trim() : undefined,
     categoria: data.categoria ? String(data.categoria).trim() : undefined,
+    archivado: data.archivado === true,
+    fechaArchivado: data.fechaArchivado,
+    ultimoMovimientoId: data.ultimoMovimientoId ? String(data.ultimoMovimientoId) : undefined,
+    schemaVersion: typeof data.schemaVersion === 'number' ? data.schemaVersion : undefined,
     sku: data.sku,
     codigo_barra: data.codigo_barra,
     unidad: data.unidad,
@@ -89,7 +98,6 @@ export async function createProduct(
   if (!codigo) {
     codigo = await generateNextProductCode(firestoreInstance);
   } else {
-    // Validar código duplicado
     const q = query(collection(firestoreInstance, 'productos'), where('codigo', '==', codigo));
     const dupCheck = await getDocs(q);
     if (!dupCheck.empty) {
@@ -97,44 +105,58 @@ export async function createProduct(
     }
   }
 
+  const initialQty = Math.max(0, Number(input.cantidad) || 0);
+  const stockMin = Math.max(0, Number(input.stockMinimo) || 5);
+  const prodRef = doc(collection(firestoreInstance, 'productos'));
+  const initMovId = initialQty > 0 ? generateOperationId('init') : undefined;
+
   const payload: Record<string, any> = {
     ...input,
     codigo,
     nombre: input.nombre,
-    cantidad: Number(input.cantidad) || 0,
-    stockMinimo: Number(input.stockMinimo) || 5,
+    cantidad: initialQty,
+    stockMinimo: stockMin,
+    archivado: false,
+    schemaVersion: INVENTORY_SCHEMA_VERSION,
+    ...(initMovId ? { ultimoMovimientoId: initMovId } : {}),
     fechaCreacion: serverTimestamp(),
     usuarioCreacion: userEmail,
     fechaEdicion: serverTimestamp(),
     usuarioEdicion: userEmail,
   };
 
-  const docRef = await addDoc(collection(firestoreInstance, 'productos'), payload);
+  await runTransaction(firestoreInstance, async (transaction) => {
+    transaction.set(prodRef, payload);
 
-  // Registro de auditoría en historialEdiciones
-  await addDoc(collection(firestoreInstance, 'historialEdiciones'), {
-    productoId: docRef.id,
-    productoNombre: payload.nombre,
-    datosNuevos: payload,
-    tipo: 'creacion',
-    usuario: userEmail,
-    fecha: serverTimestamp(),
-  });
-
-  // Registro en movimientos generales
-  if (payload.cantidad > 0) {
-    await addDoc(collection(firestoreInstance, 'movimientos'), {
-      productoId: docRef.id,
+    const historyRef = doc(collection(firestoreInstance, 'historialEdiciones'));
+    transaction.set(historyRef, {
+      productoId: prodRef.id,
       productoNombre: payload.nombre,
+      datosNuevos: payload,
       tipo: 'creacion',
-      cantidad: payload.cantidad,
-      nota: 'Registro inicial por alta de producto',
       usuario: userEmail,
       fecha: serverTimestamp(),
     });
-  }
 
-  return docRef.id;
+    if (initialQty > 0 && initMovId) {
+      const movRef = doc(firestoreInstance, 'movimientos', initMovId);
+      transaction.set(movRef, {
+        productoId: prodRef.id,
+        productoNombre: payload.nombre,
+        tipo: 'creacion',
+        cantidad: initialQty,
+        stockAnterior: 0,
+        stockPosterior: initialQty,
+        nota: 'Registro inicial por alta de producto',
+        operationId: initMovId,
+        schemaVersion: INVENTORY_SCHEMA_VERSION,
+        usuario: userEmail,
+        fecha: serverTimestamp(),
+      });
+    }
+  });
+
+  return prodRef.id;
 }
 
 export async function updateProduct(
@@ -151,7 +173,6 @@ export async function updateProduct(
 
   const oldData = oldDoc.data();
 
-  // Si se modifica el código, comprobar que no esté duplicado en otro documento
   if (input.codigo && input.codigo.trim() !== oldData.codigo) {
     const q = query(collection(firestoreInstance, 'productos'), where('codigo', '==', input.codigo.trim()));
     const dup = await getDocs(q);
@@ -160,13 +181,15 @@ export async function updateProduct(
     }
   }
 
+  // Nunca permitir que updateProduct modifique `cantidad` directamente
+  const { cantidad: _ignoredCantidad, ...safeMetadata } = input;
+
   const updateData: Record<string, any> = {
-    ...input,
+    ...safeMetadata,
     fechaEdicion: serverTimestamp(),
     usuarioEdicion: userEmail,
   };
 
-  // Guardar en historial de ediciones
   await addDoc(collection(firestoreInstance, 'historialEdiciones'), {
     productoId: id,
     productoNombre: oldData.nombre,
@@ -185,74 +208,27 @@ export async function adjustProductStock(
   newStock: number,
   motivo: string,
   userEmail: string,
-  firestoreInstance: Firestore = db
+  firestoreInstance: Firestore = db,
+  operationId?: string
 ): Promise<void> {
-  if (typeof newStock !== 'number' || isNaN(newStock) || newStock < 0) {
-    throw new Error('La cantidad de stock debe ser un número mayor o igual a 0.');
-  }
-
-  const docRef = doc(firestoreInstance, 'productos', productoId);
-
-  await runTransaction(firestoreInstance, async (transaction) => {
-    // 1. Fase de lectura atómica (todas las lecturas antes de cualquier escritura)
-    const prodDoc = await transaction.get(docRef);
-    if (!prodDoc.exists()) {
-      throw new Error('El producto no existe.');
-    }
-
-    const prodData = prodDoc.data();
-    const stockAnterior = typeof prodData.cantidad === 'number' ? prodData.cantidad : Number(prodData.cantidad) || 0;
-    const diff = newStock - stockAnterior;
-    const prodNombre = prodData.nombre || 'Sin nombre';
-
-    // 2. Fase de escritura atómica
-    transaction.update(docRef, {
-      cantidad: newStock,
-      fechaEdicion: serverTimestamp(),
-      usuarioEdicion: userEmail,
-    });
-
-    // Registro inmutable en historial de ediciones
-    const historyRef = doc(collection(firestoreInstance, 'historialEdiciones'));
-    transaction.set(historyRef, {
-      productoId,
-      productoNombre: prodNombre,
-      tipo: 'ajuste',
-      cantidadAnterior: stockAnterior,
-      cantidadNueva: newStock,
-      motivo: motivo.trim() || 'Ajuste manual de inventario',
-      usuario: userEmail,
-      fecha: serverTimestamp(),
-    });
-
-    // Si hubo cambio de cantidad, registrar movimiento para consistencia
-    if (diff !== 0) {
-      const movRef = doc(collection(firestoreInstance, 'movimientos'));
-      transaction.set(movRef, {
-        productoId,
-        productoNombre: prodNombre,
-        tipo: diff > 0 ? 'entrada' : 'salida',
-        cantidad: Math.abs(diff),
-        nota: `Ajuste manual (${stockAnterior} → ${newStock})${motivo.trim() ? ': ' + motivo.trim() : ''}`,
-        usuario: userEmail,
-        fecha: serverTimestamp(),
-      });
-    }
-  });
+  await executeAdjustStock(
+    { productoId, newStock, motivo, userEmail, operationId },
+    firestoreInstance
+  );
 }
 
-export async function deleteProduct(productId: string, firestoreInstance: Firestore = db): Promise<void> {
-  // Eliminar los movimientos asociados en chunks
-  const q = query(collection(firestoreInstance, 'movimientos'), where('productoId', '==', productId));
-  const movSnap = await getDocs(q);
+export async function archiveProduct(
+  productId: string,
+  userEmail: string,
+  firestoreInstance: Firestore = db
+): Promise<void> {
+  await executeArchiveProduct(productId, userEmail, firestoreInstance);
+}
 
-  const CHUNK_SIZE = 400;
-  for (let i = 0; i < movSnap.docs.length; i += CHUNK_SIZE) {
-    const chunk = movSnap.docs.slice(i, i + CHUNK_SIZE);
-    const batch = writeBatch(firestoreInstance);
-    chunk.forEach((d) => batch.delete(d.ref));
-    await batch.commit();
-  }
-
-  await deleteDoc(doc(firestoreInstance, 'productos', productId));
+export async function restoreProduct(
+  productId: string,
+  userEmail: string,
+  firestoreInstance: Firestore = db
+): Promise<void> {
+  await executeRestoreProduct(productId, userEmail, firestoreInstance);
 }

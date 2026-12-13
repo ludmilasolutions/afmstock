@@ -9,7 +9,15 @@ export interface Producto {
   proveedor?: string;
   notas?: string;
   categoria?: string;
-  
+
+  // Archivado recuperable (Misión 02) — documentos históricos sin este campo son activos
+  archivado?: boolean;
+  fechaArchivado?: any;
+
+  // Trazabilidad de última operación atómica (Misión 02)
+  ultimoMovimientoId?: string;
+  schemaVersion?: number;
+
   // Compatibilidad con registros históricos y campos heterogéneos
   sku?: string;
   codigo_barra?: string;
@@ -31,4 +39,3 @@ export interface StockStatus {
   colorClass: string;
   badgeClass: string;
 }
-

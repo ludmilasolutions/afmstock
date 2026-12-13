@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Borrador } from '@/types/draft';
-import { MovementType } from '@/types/movement';
 import {
   subscribeDrafts,
   addDraft,
@@ -39,7 +38,7 @@ export function useBorradores() {
 
   const createDraft = useCallback(
     async (text: string) => {
-      const email = user?.email || 'admin@stockafm.com';
+      const email = user?.email || 'ferreteriacarnevale@gmail.com';
       return await addDraft(text, email);
     },
     [user]
@@ -56,11 +55,12 @@ export function useBorradores() {
     async (params: {
       draftId: string;
       productId: string;
-      tipo: MovementType;
+      tipo: 'entrada' | 'salida';
       cantidad: number;
       reason?: string;
+      operationId?: string;
     }) => {
-      const email = user?.email || 'admin@stockafm.com';
+      const email = user?.email || 'ferreteriacarnevale@gmail.com';
       return await processDraftToStock({ ...params, userEmail: email });
     },
     [user]
@@ -75,4 +75,3 @@ export function useBorradores() {
     processDraft,
   };
 }
-

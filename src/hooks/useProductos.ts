@@ -5,7 +5,8 @@ import {
   createProduct,
   updateProduct,
   adjustProductStock,
-  deleteProduct,
+  archiveProduct,
+  restoreProduct,
 } from '@/services/productsService';
 import { useAuth } from '@/context/AuthContext';
 
@@ -39,7 +40,7 @@ export function useProductos() {
 
   const addProduct = useCallback(
     async (input: ProductoInput) => {
-      const email = user?.email || 'admin@stockafm.com';
+      const email = user?.email || 'ferreteriacarnevale@gmail.com';
       return await createProduct(input, email);
     },
     [user]
@@ -47,25 +48,34 @@ export function useProductos() {
 
   const editProduct = useCallback(
     async (id: string, input: Partial<ProductoInput>) => {
-      const email = user?.email || 'admin@stockafm.com';
+      const email = user?.email || 'ferreteriacarnevale@gmail.com';
       return await updateProduct(id, input, email);
     },
     [user]
   );
 
   const adjustStock = useCallback(
-    async (productId: string, newStock: number, motivo: string) => {
-      const email = user?.email || 'admin@stockafm.com';
-      return await adjustProductStock(productId, newStock, motivo, email);
+    async (productId: string, newStock: number, motivo: string, operationId?: string) => {
+      const email = user?.email || 'ferreteriacarnevale@gmail.com';
+      return await adjustProductStock(productId, newStock, motivo, email, undefined, operationId);
     },
     [user]
   );
 
-  const removeProduct = useCallback(
+  const archive = useCallback(
     async (productId: string) => {
-      return await deleteProduct(productId);
+      const email = user?.email || 'ferreteriacarnevale@gmail.com';
+      return await archiveProduct(productId, email);
     },
-    []
+    [user]
+  );
+
+  const restore = useCallback(
+    async (productId: string) => {
+      const email = user?.email || 'ferreteriacarnevale@gmail.com';
+      return await restoreProduct(productId, email);
+    },
+    [user]
   );
 
   return {
@@ -75,7 +85,7 @@ export function useProductos() {
     addProduct,
     editProduct,
     adjustStock,
-    removeProduct,
+    archiveProduct: archive,
+    restoreProduct: restore,
   };
 }
-

@@ -111,12 +111,15 @@ describe('ProductsService - Ajuste Atómico de Stock (adjustProductStock)', () =
     ).rejects.toThrow('El producto no existe.');
   });
 
-  it('ajusta stock hacia arriba y genera movimiento de entrada transaccional', async () => {
+  it('ajusta stock hacia arriba y genera movimiento de ajuste_positivo transaccional', async () => {
     const mockTransaction = {
-      get: vi.fn().mockResolvedValue({
-        exists: () => true,
-        data: () => ({ nombre: 'Pintura Epoxi', cantidad: 10 }),
-      }),
+      get: vi.fn().mockImplementation((ref: any): Promise<any> =>
+        Promise.resolve(
+          ref?._path?.startsWith('movimientos/')
+            ? { exists: (): boolean => false }
+            : { exists: (): boolean => true, data: () => ({ nombre: 'Pintura Epoxi', cantidad: 10 }) }
+        )
+      ),
       update: vi.fn(),
       set: vi.fn(),
     };
@@ -127,7 +130,6 @@ describe('ProductsService - Ajuste Atómico de Stock (adjustProductStock)', () =
 
     await adjustProductStock('prod_1', 15, 'Conteo físico', 'operador@test.com', mockDb);
 
-    // 1. Debe actualizar el documento del producto
     expect(mockTransaction.update).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
@@ -136,10 +138,8 @@ describe('ProductsService - Ajuste Atómico de Stock (adjustProductStock)', () =
       })
     );
 
-    // 2. Debe registrar historial y movimiento de entrada
     expect(mockTransaction.set).toHaveBeenCalledTimes(2);
 
-    // Verificación de historial de auditoría
     expect(mockTransaction.set).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
@@ -152,24 +152,28 @@ describe('ProductsService - Ajuste Atómico de Stock (adjustProductStock)', () =
       })
     );
 
-    // Verificación de movimiento de entrada
     expect(mockTransaction.set).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
         productoId: 'prod_1',
-        tipo: 'entrada',
+        tipo: 'ajuste_positivo',
         cantidad: 5,
+        stockAnterior: 10,
+        stockPosterior: 15,
         usuario: 'operador@test.com',
       })
     );
   });
 
-  it('ajusta stock hacia abajo y genera movimiento de salida transaccional', async () => {
+  it('ajusta stock hacia abajo y genera movimiento de ajuste_negativo transaccional', async () => {
     const mockTransaction = {
-      get: vi.fn().mockResolvedValue({
-        exists: () => true,
-        data: () => ({ nombre: 'Pintura Epoxi', cantidad: 20 }),
-      }),
+      get: vi.fn().mockImplementation((ref: any): Promise<any> =>
+        Promise.resolve(
+          ref?._path?.startsWith('movimientos/')
+            ? { exists: (): boolean => false }
+            : { exists: (): boolean => true, data: () => ({ nombre: 'Pintura Epoxi', cantidad: 20 }) }
+        )
+      ),
       update: vi.fn(),
       set: vi.fn(),
     };
@@ -187,23 +191,27 @@ describe('ProductsService - Ajuste Atómico de Stock (adjustProductStock)', () =
       })
     );
 
-    // Movimiento de salida por 8 unidades
     expect(mockTransaction.set).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
         productoId: 'prod_1',
-        tipo: 'salida',
+        tipo: 'ajuste_negativo',
         cantidad: 8,
+        stockAnterior: 20,
+        stockPosterior: 12,
       })
     );
   });
 
   it('no genera documento de movimiento si la cantidad no cambia (diff === 0)', async () => {
     const mockTransaction = {
-      get: vi.fn().mockResolvedValue({
-        exists: () => true,
-        data: () => ({ nombre: 'Pintura Epoxi', cantidad: 10 }),
-      }),
+      get: vi.fn().mockImplementation((ref: any): Promise<any> =>
+        Promise.resolve(
+          ref?._path?.startsWith('movimientos/')
+            ? { exists: (): boolean => false }
+            : { exists: (): boolean => true, data: () => ({ nombre: 'Pintura Epoxi', cantidad: 10 }) }
+        )
+      ),
       update: vi.fn(),
       set: vi.fn(),
     };
@@ -214,9 +222,9 @@ describe('ProductsService - Ajuste Atómico de Stock (adjustProductStock)', () =
 
     await adjustProductStock('prod_1', 10, 'Confirmación de stock', 'operador@test.com', mockDb);
 
-    // Debe actualizar fecha de edición y registrar en historial
-    expect(mockTransaction.update).toHaveBeenCalledTimes(1);
-    expect(mockTransaction.set).toHaveBeenCalledTimes(1); // Solo historial, no movimiento
+    // No modifica cantidad ni genera movimiento; solo registra confirmación en historial
+    expect(mockTransaction.update).not.toHaveBeenCalled();
+    expect(mockTransaction.set).toHaveBeenCalledTimes(1);
   });
 });
 

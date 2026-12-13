@@ -4,5 +4,7 @@ export interface Borrador {
   fecha?: any;
   usuario?: string;
   procesado?: boolean;
+  fechaProcesado?: any;
+  movimientoId?: string;
+  operationId?: string;
 }
-

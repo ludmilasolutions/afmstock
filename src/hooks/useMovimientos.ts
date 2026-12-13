@@ -37,17 +37,18 @@ export function useMovimientos() {
 
   const addMovement = useCallback(
     async (input: MovimientoInput) => {
-      const email = user?.email || 'admin@stockafm.com';
+      const email = user?.email || 'ferreteriacarnevale@gmail.com';
       return await recordMovement(input, email);
     },
     [user]
   );
 
   const revert = useCallback(
-    async (movement: Movimiento) => {
-      return await revertMovement(movement);
+    async (movement: Movimiento, motivo?: string, operationId?: string) => {
+      const email = user?.email || 'ferreteriacarnevale@gmail.com';
+      return await revertMovement(movement, undefined, motivo, email, operationId);
     },
-    []
+    [user]
   );
 
   return {
@@ -58,4 +59,3 @@ export function useMovimientos() {
     revertMovement: revert,
   };
 }
-

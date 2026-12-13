@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { Borrador } from '@/types/draft';
 import { Producto } from '@/types/product';
-import { MovementType } from '@/types/movement';
 import { SearchEngine } from '@/search/searchEngine';
+import { generateOperationId } from '@/services/inventoryTransactionService';
 import { formatTimeAgo } from '@/utils/formatters';
 import { Button } from '@/components/common/Button';
 import { Modal } from '@/components/common/Modal';
@@ -18,10 +18,11 @@ interface QuickNotesPanelProps {
   onProcessDraft: (params: {
     draftId: string;
     productId: string;
-    tipo: MovementType;
+    tipo: 'entrada' | 'salida';
     cantidad: number;
     reason?: string;
-  }) => Promise<void>;
+    operationId?: string;
+  }) => Promise<string | void>;
 }
 
 export const QuickNotesPanel: React.FC<QuickNotesPanelProps> = ({
@@ -38,11 +39,14 @@ export const QuickNotesPanel: React.FC<QuickNotesPanelProps> = ({
   // Estado del modal de procesar nota manualmente
   const [modalOpen, setModalOpen] = useState(false);
   const [activeDraft, setActiveDraft] = useState<Borrador | null>(null);
-  const [procType, setProcType] = useState<MovementType>('salida');
+  const [procType, setProcType] = useState<'entrada' | 'salida'>('salida');
   const [procQty, setProcQty] = useState<string>('1');
   const [procProdId, setProcProdId] = useState('');
   const [procSearch, setProcSearch] = useState('');
   const [procReason, setProcReason] = useState('');
+  const [processingDraftId, setProcessingDraftId] = useState<string | null>(null);
+
+  const pendingDrafts = drafts.filter((d) => !d.procesado);
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -63,7 +67,7 @@ export const QuickNotesPanel: React.FC<QuickNotesPanelProps> = ({
   // Helper para detectar sugerencias automáticas de producto y cantidad
   const analyzeDraft = (text: string) => {
     const textNorm = SearchEngine.normalizeText(text);
-    let tipo: MovementType = 'salida';
+    let tipo: 'entrada' | 'salida' = 'salida';
     if (
       textNorm.includes('traje') ||
       textNorm.includes('compre') ||
@@ -158,15 +162,15 @@ export const QuickNotesPanel: React.FC<QuickNotesPanelProps> = ({
         </Button>
       </form>
 
-      {/* Lista de notas */}
-      {drafts.length === 0 ? (
+      {/* Lista de notas pendientes */}
+      {pendingDrafts.length === 0 ? (
         <div className="bg-white rounded-3xl p-10 border border-dashed border-slate-200 text-center text-slate-500 flex flex-col items-center gap-2">
           <StickyNote className="w-8 h-8 text-slate-300" />
           <p className="text-sm font-semibold">No hay recordatorios pendientes en el depósito.</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-          {drafts.map((d) => {
+          {pendingDrafts.map((d) => {
             const analysis = analyzeDraft(d.texto);
 
             return (
@@ -197,18 +201,28 @@ export const QuickNotesPanel: React.FC<QuickNotesPanelProps> = ({
                       </span>
                     </div>
                     <button
-                      onClick={() =>
-                        onProcessDraft({
-                          draftId: d.id,
-                          productId: analysis.matchedProduct!.id,
-                          tipo: analysis.tipo,
-                          cantidad: analysis.cantidad,
-                          reason: `Procesado rápido de recordatorio: "${d.texto}"`,
-                        })
-                      }
-                      className="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-lg transition-colors flex items-center gap-1 text-[11px] cursor-pointer shadow-2xs"
+                      disabled={processingDraftId === d.id}
+                      onClick={async () => {
+                        try {
+                          setProcessingDraftId(d.id);
+                          await onProcessDraft({
+                            draftId: d.id,
+                            productId: analysis.matchedProduct!.id,
+                            tipo: analysis.tipo,
+                            cantidad: analysis.cantidad,
+                            reason: `Procesado rápido de recordatorio: "${d.texto}"`,
+                            operationId: generateOperationId('dft'),
+                          });
+                          showToast('Movimiento registrado y recordatorio procesado', 'success');
+                        } catch (err: any) {
+                          showToast(err.message || 'No se pudo procesar el recordatorio', 'error');
+                        } finally {
+                          setProcessingDraftId(null);
+                        }
+                      }}
+                      className="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-white font-bold rounded-lg transition-colors flex items-center gap-1 text-[11px] cursor-pointer shadow-2xs"
                     >
-                      <span>Aplicar</span>
+                      <span>{processingDraftId === d.id ? 'Procesando...' : 'Aplicar'}</span>
                       <ArrowRight className="w-3 h-3" />
                     </button>
                   </div>

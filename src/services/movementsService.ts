@@ -1,15 +1,16 @@
 import {
   collection,
-  doc,
   query,
   orderBy,
   onSnapshot,
-  runTransaction,
-  serverTimestamp,
   Firestore,
 } from 'firebase/firestore';
 import { db } from './firebase/config';
 import { Movimiento, MovimientoInput } from '@/types/movement';
+import {
+  executeStockMovement,
+  executeRevertMovement,
+} from './inventoryTransactionService';
 
 export function mapDocToMovimiento(id: string, data: Record<string, any>): Movimiento {
   return {
@@ -21,6 +22,15 @@ export function mapDocToMovimiento(id: string, data: Record<string, any>): Movim
     nota: data.nota ? String(data.nota) : undefined,
     fecha: data.fecha,
     usuario: data.usuario ? String(data.usuario) : undefined,
+    schemaVersion: typeof data.schemaVersion === 'number' ? data.schemaVersion : undefined,
+    operationId: data.operationId ? String(data.operationId) : undefined,
+    stockAnterior: typeof data.stockAnterior === 'number' ? data.stockAnterior : undefined,
+    stockPosterior: typeof data.stockPosterior === 'number' ? data.stockPosterior : undefined,
+    movimientoOriginalId: data.movimientoOriginalId ? String(data.movimientoOriginalId) : undefined,
+    revertido: data.revertido === true,
+    revertidoPorId: data.revertidoPorId ? String(data.revertidoPorId) : undefined,
+    motivo: data.motivo ? String(data.motivo) : undefined,
+    borradorId: data.borradorId ? String(data.borradorId) : undefined,
   };
 }
 
@@ -44,95 +54,38 @@ export function subscribeMovements(
 }
 
 /**
- * Registra un movimiento (entrada o salida) actualizando de forma atómica el stock del producto
+ * Registra un movimiento (entrada o salida) delegando al motor central transaccional e idempotente.
  */
 export async function recordMovement(
   input: MovimientoInput,
   userEmail: string,
   firestoreInstance: Firestore = db
 ): Promise<string> {
-  const { productoId, tipo, cantidad, nota } = input;
-
-  if (isNaN(cantidad) || cantidad <= 0) {
-    throw new Error('La cantidad debe ser un número entero mayor a 0.');
-  }
-
-  const prodRef = doc(firestoreInstance, 'productos', productoId);
-
-  return await runTransaction(firestoreInstance, async (transaction) => {
-    const prodDoc = await transaction.get(prodRef);
-    if (!prodDoc.exists()) {
-      throw new Error('El producto seleccionado no existe.');
-    }
-
-    const prodData = prodDoc.data();
-    const stockActual = prodData.cantidad || 0;
-
-    if (tipo === 'salida' && stockActual < cantidad) {
-      throw new Error(`Stock insuficiente. Disponible: ${stockActual} unidades.`);
-    }
-
-    const nuevoStock = tipo === 'entrada' ? stockActual + cantidad : stockActual - cantidad;
-
-    // Actualizar producto
-    transaction.update(prodRef, {
-      cantidad: nuevoStock,
-      fechaEdicion: serverTimestamp(),
-      usuarioEdicion: userEmail,
-    });
-
-    // Crear registro de movimiento
-    const newMovRef = doc(collection(firestoreInstance, 'movimientos'));
-    transaction.set(newMovRef, {
-      productoId,
-      productoNombre: prodData.nombre,
-      tipo,
-      cantidad,
-      nota: nota?.trim() || '',
-      fecha: serverTimestamp(),
-      usuario: userEmail,
-    });
-
-    return newMovRef.id;
-  });
+  return await executeStockMovement(
+    {
+      productoId: input.productoId,
+      tipo: input.tipo,
+      cantidad: input.cantidad,
+      nota: input.nota,
+      operationId: input.operationId,
+      userEmail,
+    },
+    firestoreInstance
+  );
 }
 
 /**
- * Revierte un movimiento existente y restaura de forma atómica el stock del producto
+ * Revierte un movimiento generando un movimiento compensatorio inmutable (sin borrar el original).
  */
 export async function revertMovement(
   movement: Movimiento,
-  firestoreInstance: Firestore = db
-): Promise<void> {
-  if (movement.tipo === 'creacion') {
-    throw new Error('No es posible revertir un movimiento de creación inicial.');
-  }
-
-  const prodRef = doc(firestoreInstance, 'productos', movement.productoId);
-  const movRef = doc(firestoreInstance, 'movimientos', movement.id);
-
-  await runTransaction(firestoreInstance, async (transaction) => {
-    const prodDoc = await transaction.get(prodRef);
-    if (!prodDoc.exists()) {
-      throw new Error('El producto asociado a este movimiento ya no existe.');
-    }
-
-    const actualStock = prodDoc.data().cantidad || 0;
-    let nuevoStock = actualStock;
-
-    if (movement.tipo === 'entrada') {
-      if (actualStock < movement.cantidad) {
-        throw new Error(
-          `Stock insuficiente: el stock actual (${actualStock}) es menor a las ${movement.cantidad} unidades a revertir. Revertirlo dejaría el inventario en negativo.`
-        );
-      }
-      nuevoStock = actualStock - movement.cantidad;
-    } else if (movement.tipo === 'salida') {
-      nuevoStock = actualStock + movement.cantidad;
-    }
-
-    transaction.update(prodRef, { cantidad: nuevoStock });
-    transaction.delete(movRef);
-  });
+  firestoreInstance: Firestore = db,
+  motivo?: string,
+  userEmail = 'ferreteriacarnevale@gmail.com',
+  operationId?: string
+): Promise<string> {
+  return await executeRevertMovement(
+    { movement, motivo, userEmail, operationId },
+    firestoreInstance
+  );
 }
-
