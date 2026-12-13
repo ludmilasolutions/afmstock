@@ -241,7 +241,8 @@ service cloud.firestore {
         && request.resource.data.items.size() > 0;
       allow update: if isAuthorizedAccount()
         && request.resource.data.codigo == resource.data.codigo
-        && resource.data.estado != 'cancelado';
+        && resource.data.estado != 'cancelado'
+        && resource.data.estado != 'conciliado';
       allow delete: if false;
     }
 

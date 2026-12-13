@@ -32,6 +32,22 @@ export type HelpCategory = (typeof HELP_CATEGORIES)[number];
  */
 export const HELP_ARTICLES: HelpArticle[] = [
   {
+    id: 'guia-rapida-empezar',
+    category: 'Primeros pasos',
+    title: 'Guía rápida para empezar (AFM STOCK v3.0.0)',
+    summary:
+      'Regla fundamental: La mercadería preparada en la ferretería no forma parte del stock del depósito hasta confirmar su recepción física.',
+    steps: [
+      { title: '1. Buscar y evitar duplicados', detail: 'Usá el buscador por nombre, código o medida antes de crear un artículo nuevo.' },
+      { title: '2. Preparar e identificar una caja', detail: 'En Logística, armá la caja (código C-XXXXXX) e imprimí o anotá el código. Esto NO suma stock.' },
+      { title: '3. Recibir mercadería en el depósito', detail: 'Escaneá el QR o buscá el código C-XXXXXX y confirmá la recepción total o parcial para sumar stock.' },
+      { title: '4. Retirar mercadería', detail: 'Usá "Retiro múltiple" en Logística o "Salida" en Movimientos para descontar stock.' },
+      { title: '5. Corregir errores y contar', detail: 'Revertí movimientos equivocados sin borrar historial y usá "Conteo y Conciliación" para controles físicos.' },
+    ],
+    tip: 'La mercadería preparada en la ferretería no forma parte del stock del depósito hasta confirmar su recepción física.',
+    keywords: ['guia rapida', 'empezar', 'regla', 'fundamental', 'caja', 'recibir', 'retirar', 'conteo', 'v3'],
+  },
+  {
     id: 'primeros-pasos',
     category: 'Primeros pasos',
     title: 'Cómo empezar a usar AFM STOCK',
