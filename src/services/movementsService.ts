@@ -3,7 +3,11 @@ import {
   query,
   orderBy,
   limit,
+  startAfter,
+  getDocs,
   onSnapshot,
+  QueryDocumentSnapshot,
+  DocumentData,
   Firestore,
 } from 'firebase/firestore';
 import { db } from './firebase/config';
@@ -36,7 +40,7 @@ export function mapDocToMovimiento(id: string, data: Record<string, any>): Movim
 }
 
 export function subscribeMovements(
-  onData: (movements: Movimiento[]) => void,
+  onData: (movements: Movimiento[], lastDoc: QueryDocumentSnapshot<DocumentData> | null) => void,
   onError?: (error: Error) => void,
   firestoreInstance: Firestore = db,
   maxItems = 250
@@ -46,13 +50,39 @@ export function subscribeMovements(
     q,
     (snapshot) => {
       const items = snapshot.docs.map((d) => mapDocToMovimiento(d.id, d.data()));
-      onData(items);
+      const lastDoc = snapshot.docs.length > 0 ? snapshot.docs[snapshot.docs.length - 1] : null;
+      onData(items, lastDoc);
     },
     (err) => {
       console.error('Error suscribiendo a movimientos:', err);
       onError?.(err);
     }
   );
+}
+
+/**
+ * Carga paginada bajo demanda de movimientos anteriores mediante cursor Firestore (startAfter).
+ * Permite consultar, filtrar, revertir y exportar historial antiguo sin suscripciones ilimitadas.
+ */
+export async function fetchOlderMovements(
+  lastDoc: QueryDocumentSnapshot<DocumentData>,
+  pageSize = 250,
+  firestoreInstance: Firestore = db
+): Promise<{ items: Movimiento[]; lastDoc: QueryDocumentSnapshot<DocumentData> | null; hasMore: boolean }> {
+  const q = query(
+    collection(firestoreInstance, 'movimientos'),
+    orderBy('fecha', 'desc'),
+    startAfter(lastDoc),
+    limit(pageSize)
+  );
+  const snap = await getDocs(q);
+  const items = snap.docs.map((d) => mapDocToMovimiento(d.id, d.data()));
+  const nextLast = snap.docs.length > 0 ? snap.docs[snap.docs.length - 1] : null;
+  return {
+    items,
+    lastDoc: nextLast,
+    hasMore: snap.docs.length === pageSize,
+  };
 }
 
 /**

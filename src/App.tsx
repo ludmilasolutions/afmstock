@@ -86,6 +86,9 @@ export const App: React.FC = () => {
   const {
     movements,
     loading: movLoading,
+    hasMore: hasMoreMovements,
+    loadingMore: loadingMoreMovements,
+    loadMoreMovements,
     addMovement,
     revertMovement,
   } = useMovimientos();
@@ -471,11 +474,24 @@ export const App: React.FC = () => {
               )}
 
               {activeSection === 'movimientos' && (
-                <MovementsView
-                  movements={movements}
-                  onOpenNewMovement={() => handleOpenNewMovement('entrada')}
-                  onRevertMovement={handlePromptRevertMovement}
-                />
+                <div className="space-y-4">
+                  <MovementsView
+                    movements={movements}
+                    onOpenNewMovement={() => handleOpenNewMovement('entrada')}
+                    onRevertMovement={handlePromptRevertMovement}
+                  />
+                  {hasMoreMovements && (
+                    <div className="flex justify-center pt-2">
+                      <button
+                        onClick={loadMoreMovements}
+                        disabled={loadingMoreMovements}
+                        className="px-5 py-2.5 rounded-2xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 shadow-xs disabled:opacity-50 cursor-pointer"
+                      >
+                        {loadingMoreMovements ? 'Cargando historial...' : 'Cargar movimientos anteriores (250 más)'}
+                      </button>
+                    </div>
+                  )}
+                </div>
               )}
 
               {activeSection === 'notas' && (
