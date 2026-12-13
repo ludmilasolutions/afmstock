@@ -64,6 +64,25 @@ export function useProductos() {
   const addProduct = useCallback(
     async (input: ProductoInput) => {
       const email = user?.email || 'ferreteriacarnevale@gmail.com';
+      if (DATA_BACKEND === 'supabase') {
+        const { getSupabaseClient } = await import('@/services/supabase/client');
+        const supabase = getSupabaseClient();
+        const id = crypto.randomUUID();
+        const { error: err } = await supabase.rpc('rpc_create_product_with_stock', {
+          p_operation_id: `create_${id}`,
+          p_id: id,
+          p_codigo: input.codigo || '',
+          p_nombre: input.nombre,
+          p_marca: input.marca || '',
+          p_categoria: input.categoria || '',
+          p_sector: (input as any).sector || '',
+          p_cantidad: Number(input.cantidad) || 0,
+          p_stock_minimo: Number(input.stockMinimo) || 5,
+          p_usuario: email,
+        });
+        if (err) throw new Error(err.message);
+        return id;
+      }
       return await createProduct(input, email);
     },
     [user]
@@ -72,6 +91,23 @@ export function useProductos() {
   const editProduct = useCallback(
     async (id: string, input: Partial<ProductoInput>) => {
       const email = user?.email || 'ferreteriacarnevale@gmail.com';
+      if (DATA_BACKEND === 'supabase') {
+        const { getSupabaseClient } = await import('@/services/supabase/client');
+        const supabase = getSupabaseClient();
+        const payload: Record<string, any> = { usuario_edicion: email, updated_at: new Date().toISOString() };
+        if (input.nombre !== undefined) payload.nombre = input.nombre;
+        if (input.codigo !== undefined) payload.codigo = input.codigo;
+        if (input.marca !== undefined) payload.marca = input.marca;
+        if (input.categoria !== undefined) payload.categoria = input.categoria;
+        if (input.ubicacion !== undefined) payload.ubicacion = input.ubicacion;
+        if ((input as any).sector !== undefined) payload.sector = (input as any).sector;
+        if (input.stockMinimo !== undefined) payload.stock_minimo = Number(input.stockMinimo) || 5;
+        if (input.proveedor !== undefined) payload.proveedor = input.proveedor;
+        if (input.notas !== undefined) payload.notas = input.notas;
+        const { error: err } = await supabase.from('productos').update(payload).eq('id', id);
+        if (err) throw new Error(err.message);
+        return;
+      }
       return await updateProduct(id, input, email);
     },
     [user]
@@ -102,6 +138,15 @@ export function useProductos() {
   const archive = useCallback(
     async (productId: string) => {
       const email = user?.email || 'ferreteriacarnevale@gmail.com';
+      if (DATA_BACKEND === 'supabase') {
+        const { getSupabaseClient } = await import('@/services/supabase/client');
+        const { error: err } = await getSupabaseClient()
+          .from('productos')
+          .update({ archivado: true, fecha_archivado: new Date().toISOString(), usuario_edicion: email })
+          .eq('id', productId);
+        if (err) throw new Error(err.message);
+        return;
+      }
       return await archiveProduct(productId, email);
     },
     [user]
@@ -110,6 +155,15 @@ export function useProductos() {
   const restore = useCallback(
     async (productId: string) => {
       const email = user?.email || 'ferreteriacarnevale@gmail.com';
+      if (DATA_BACKEND === 'supabase') {
+        const { getSupabaseClient } = await import('@/services/supabase/client');
+        const { error: err } = await getSupabaseClient()
+          .from('productos')
+          .update({ archivado: false, usuario_edicion: email })
+          .eq('id', productId);
+        if (err) throw new Error(err.message);
+        return;
+      }
       return await restoreProduct(productId, email);
     },
     [user]
@@ -118,6 +172,19 @@ export function useProductos() {
   const merge = useCallback(
     async (params: Omit<MergeProductsParams, 'userEmail'>) => {
       const email = user?.email || 'ferreteriacarnevale@gmail.com';
+      if (DATA_BACKEND === 'supabase') {
+        const { getSupabaseClient } = await import('@/services/supabase/client');
+        const { error: err } = await getSupabaseClient().rpc('rpc_merge_products', {
+          p_operation_id: params.operationId || `merge_${Date.now()}`,
+          p_primary_id: params.primaryId,
+          p_secondary_id: params.secondaryId,
+          p_final_qty: (params as any).finalStock ?? (params as any).finalQuantity ?? 0,
+          p_motivo: params.motivo || '',
+          p_usuario: email,
+        });
+        if (err) throw new Error(err.message);
+        return params.operationId || 'merged';
+      }
       return await mergeProducts({ ...params, userEmail: email });
     },
     [user]

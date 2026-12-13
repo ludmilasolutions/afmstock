@@ -20,6 +20,11 @@ import {
 } from '@/services/logisticsService';
 import { useAuth } from '@/context/AuthContext';
 import { DATA_BACKEND, getSupabaseClient } from '@/services/supabase/client';
+import {
+  createSupabaseBox,
+  receiveSupabaseBoxItems,
+  confirmSupabaseMultiWithdrawal,
+} from '@/services/supabase/inventorySupabaseService';
 
 export function useLogistica() {
   const { user } = useAuth();
@@ -28,8 +33,24 @@ export function useLogistica() {
   const [withdrawals, setWithdrawals] = useState<RetiroMultiple[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const userId = user?.uid ?? null;
+
+  const refreshSupabaseLogistics = useCallback(async () => {
+    if (DATA_BACKEND !== 'supabase') return;
+    const supabase = getSupabaseClient();
+    const [bRes, tRes, rRes] = await Promise.all([
+      supabase.from('cajas').select('*').order('created_at', { ascending: false }).limit(100),
+      supabase.from('traslados').select('*').order('created_at', { ascending: false }).limit(50),
+      supabase.from('retiros').select('*').order('created_at', { ascending: false }).limit(100),
+    ]);
+    setBoxes((bRes.data || []) as any);
+    setTransfers((tRes.data || []) as any);
+    setWithdrawals((rRes.data || []) as any);
+    setLoading(false);
+  }, []);
+
   useEffect(() => {
-    if (!user) {
+    if (!userId) {
       setBoxes([]);
       setTransfers([]);
       setWithdrawals([]);
@@ -39,17 +60,7 @@ export function useLogistica() {
 
     setLoading(true);
     if (DATA_BACKEND === 'supabase') {
-      const supabase = getSupabaseClient();
-      Promise.all([
-        supabase.from('cajas').select('*').order('created_at', { ascending: false }).limit(100),
-        supabase.from('traslados').select('*').order('created_at', { ascending: false }).limit(50),
-        supabase.from('retiros').select('*').order('created_at', { ascending: false }).limit(100),
-      ]).then(([bRes, tRes, rRes]) => {
-        setBoxes((bRes.data || []) as any);
-        setTransfers((tRes.data || []) as any);
-        setWithdrawals((rRes.data || []) as any);
-        setLoading(false);
-      });
+      refreshSupabaseLogistics().catch(() => setLoading(false));
       return;
     }
 
@@ -86,30 +97,64 @@ export function useLogistica() {
       unsubTransfers();
       unsubWithdrawals();
     };
-  }, [user]);
+  }, [userId, refreshSupabaseLogistics]);
 
   const email = user?.email || 'ferreteriacarnevale@gmail.com';
 
   const handleCreateBox = useCallback(
-    (params: { items: Omit<BoxItem, 'cantidadRecibida'>[]; observaciones?: string; asDraft?: boolean }) =>
-      createBox(params),
-    []
+    async (params: { items: Omit<BoxItem, 'cantidadRecibida'>[]; observaciones?: string; asDraft?: boolean }) => {
+      if (DATA_BACKEND === 'supabase') {
+        const res = await createSupabaseBox(params);
+        await refreshSupabaseLogistics();
+        return res;
+      }
+      return await createBox(params);
+    },
+    [refreshSupabaseLogistics]
   );
 
   const handleUpdateBox = useCallback(
-    (params: { boxId: string; items: BoxItem[]; observaciones?: string; motivo?: string }) =>
-      updateBoxItems(params),
-    []
+    async (params: { boxId: string; items: BoxItem[]; observaciones?: string; motivo?: string }) => {
+      if (DATA_BACKEND === 'supabase') {
+        const supabase = getSupabaseClient();
+        const { error: err } = await supabase
+          .from('cajas')
+          .update({ items: params.items, observaciones: params.observaciones || '', updated_at: new Date().toISOString() })
+          .eq('id', params.boxId);
+        if (err) throw new Error(err.message);
+        await refreshSupabaseLogistics();
+        return;
+      }
+      return await updateBoxItems(params);
+    },
+    [refreshSupabaseLogistics]
   );
 
   const handleTransitionBox = useCallback(
-    (boxId: string, status: 'preparada' | 'en_traslado' | 'cancelada', motivo?: string) =>
-      transitionBoxStatus(boxId, status, motivo),
-    []
+    async (boxId: string, status: 'preparada' | 'en_traslado' | 'cancelada', motivo?: string) => {
+      if (DATA_BACKEND === 'supabase') {
+        const supabase = getSupabaseClient();
+        const { error: err } = await supabase
+          .from('cajas')
+          .update({ estado: status, updated_at: new Date().toISOString() })
+          .eq('id', boxId);
+        if (err) throw new Error(err.message);
+        await refreshSupabaseLogistics();
+        return;
+      }
+      return await transitionBoxStatus(boxId, status, motivo);
+    },
+    [refreshSupabaseLogistics]
   );
 
   const handlePrintRequest = useCallback(
-    (boxId: string, version: number) => recordBoxPrintRequest(boxId, version),
+    async (boxId: string, version: number) => {
+      if (DATA_BACKEND === 'supabase') {
+        await getSupabaseClient().from('cajas').update({ ultima_version_impresa: version }).eq('id', boxId);
+        return;
+      }
+      return await recordBoxPrintRequest(boxId, version);
+    },
     []
   );
 
@@ -119,20 +164,45 @@ export function useLogistica() {
   );
 
   const handleReceiveBox = useCallback(
-    (params: {
+    async (params: {
       boxId: string;
       expectedVersion: number;
       quantitiesByProductId: Record<string, number>;
       nota?: string;
       operationId?: string;
-    }) => receiveBoxItems({ ...params, userEmail: email }),
-    [email]
+    }) => {
+      if (DATA_BACKEND === 'supabase') {
+        const opId = await receiveSupabaseBoxItems({
+          operationId: params.operationId || `rec_${Date.now()}`,
+          boxId: params.boxId,
+          expectedVersion: params.expectedVersion,
+          quantitiesByProductId: params.quantitiesByProductId,
+          nota: params.nota,
+          usuario: email,
+        });
+        await refreshSupabaseLogistics();
+        return opId;
+      }
+      return await receiveBoxItems({ ...params, userEmail: email });
+    },
+    [email, refreshSupabaseLogistics]
   );
 
   const handleConfirmWithdrawal = useCallback(
-    (params: { items: RetiroItem[]; observaciones?: string; operationId?: string }) =>
-      confirmMultiWithdrawal({ ...params, userEmail: email }),
-    [email]
+    async (params: { items: RetiroItem[]; observaciones?: string; operationId?: string }) => {
+      if (DATA_BACKEND === 'supabase') {
+        const res = await confirmSupabaseMultiWithdrawal({
+          operationId: params.operationId || `ret_${Date.now()}`,
+          items: params.items,
+          observaciones: params.observaciones,
+          usuario: email,
+        });
+        await refreshSupabaseLogistics();
+        return res;
+      }
+      return await confirmMultiWithdrawal({ ...params, userEmail: email });
+    },
+    [email, refreshSupabaseLogistics]
   );
 
   return {

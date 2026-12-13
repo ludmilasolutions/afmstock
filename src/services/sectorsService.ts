@@ -1,5 +1,6 @@
 import { doc, onSnapshot, setDoc, updateDoc, writeBatch, serverTimestamp, type Firestore } from 'firebase/firestore';
 import { db } from './firebase/config';
+import { DATA_BACKEND, getSupabaseClient } from './supabase/client';
 import { DEFAULT_DEPOSITO_CONFIG, type DepositoConfig, type SectorConfig } from '../types/operations';
 
 const CONFIG_DOC_PATH = ['configuracion', 'deposito'] as const;
@@ -52,6 +53,21 @@ export async function saveDepositoConfig(
     stockBajoDefecto: Math.max(1, Math.min(100, Number(config.stockBajoDefecto) || 5)),
   };
 
+  if (DATA_BACKEND === 'supabase') {
+    const { error } = await getSupabaseClient()
+      .from('deposito_config')
+      .update({
+        sectores: normalized.sectores,
+        dias_caja_pendiente_alerta: normalized.diasCajaPendienteAlerta,
+        dias_borrador_antiguo_alerta: normalized.diasBorradorAntiguoAlerta,
+        stock_bajo_defecto: normalized.stockBajoDefecto,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', 'deposito');
+    if (error) throw new Error(error.message);
+    return;
+  }
+
   await setDoc(
     doc(firestoreInstance, CONFIG_DOC_PATH[0], CONFIG_DOC_PATH[1]),
     {
@@ -68,6 +84,14 @@ export async function assignProductSector(
   userEmail: string,
   firestoreInstance: Firestore = db
 ): Promise<void> {
+  if (DATA_BACKEND === 'supabase') {
+    const { error } = await getSupabaseClient()
+      .from('productos')
+      .update({ sector: sectorId || '', usuario_edicion: userEmail, updated_at: new Date().toISOString() })
+      .eq('id', productId);
+    if (error) throw new Error(error.message);
+    return;
+  }
   await updateDoc(doc(firestoreInstance, 'productos', productId), {
     sector: sectorId || '',
     fechaEdicion: serverTimestamp(),
@@ -82,6 +106,14 @@ export async function bulkAssignSector(
   firestoreInstance: Firestore = db
 ): Promise<number> {
   if (!productIds.length) return 0;
+  if (DATA_BACKEND === 'supabase') {
+    const { error } = await getSupabaseClient()
+      .from('productos')
+      .update({ sector: sectorId || '', usuario_edicion: userEmail, updated_at: new Date().toISOString() })
+      .in('id', productIds);
+    if (error) throw new Error(error.message);
+    return productIds.length;
+  }
   // Firestore writeBatch soporta hasta 500 operaciones; dividimos en bloques de 400
   let updated = 0;
   for (let i = 0; i < productIds.length; i += 400) {
