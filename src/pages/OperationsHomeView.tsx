@@ -11,10 +11,16 @@ import {
   WifiOff,
   BarChart3,
   MapPin,
+  ArrowUpCircle,
+  GraduationCap,
+  FlaskConical,
+  Sparkles,
 } from 'lucide-react';
 import type { Producto } from '../types/product';
 import type { CajaLogistica } from '../types/logistics';
 import type { ConteoFisico, OperationalAlert } from '../types/operations';
+
+const WELCOME_SEEN_KEY = 'afm_welcome_seen_v1';
 
 interface OperationsHomeViewProps {
   products: Producto[];
@@ -22,6 +28,8 @@ interface OperationsHomeViewProps {
   counts: ConteoFisico[];
   alerts: OperationalAlert[];
   onNavigate: (section: string) => void;
+  onOpenLearning?: () => void;
+  onOpenPractice?: () => void;
 }
 
 export const OperationsHomeView: React.FC<OperationsHomeViewProps> = ({
@@ -30,8 +38,17 @@ export const OperationsHomeView: React.FC<OperationsHomeViewProps> = ({
   counts,
   alerts,
   onNavigate,
+  onOpenLearning,
+  onOpenPractice,
 }) => {
   const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
+  const [showWelcome, setShowWelcome] = useState(() => {
+    try {
+      return !localStorage.getItem(WELCOME_SEEN_KEY);
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
     const on = () => setIsOnline(true);
@@ -44,19 +61,61 @@ export const OperationsHomeView: React.FC<OperationsHomeViewProps> = ({
     };
   }, []);
 
+  const dismissWelcome = () => {
+    setShowWelcome(false);
+    try {
+      localStorage.setItem(WELCOME_SEEN_KEY, '1');
+    } catch {
+      // ignore
+    }
+  };
+
   const activeProducts = products.filter((p) => !p.archivado && !p.unificadoEnId);
   const pendingBoxes = boxes.filter((b) => b.estado !== 'recibida_completa' && b.estado !== 'cancelada');
   const activeCounts = counts.filter((c) => c.estado === 'en_curso' || c.estado === 'finalizado');
-  const highAlerts = alerts.filter((a) => a.severidad === 'alta');
 
   return (
     <div className="space-y-6">
+      {/* Bienvenida breve en primer uso por dispositivo (no invasiva) */}
+      {showWelcome && (
+        <div className="bg-indigo-600 text-white rounded-3xl p-5 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigo-200">
+              <Sparkles className="w-3.5 h-3.5" /> Primeros pasos
+            </p>
+            <h2 className="text-lg font-extrabold">
+              ¡Bienvenido a AFM STOCK! Aprendé a ingresar y retirar mercadería en pocos minutos
+            </h2>
+            <p className="text-xs sm:text-sm text-indigo-100">
+              Podés hacer tutoriales interactivos o practicar sin riesgo en el Modo Práctica.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              onClick={() => {
+                dismissWelcome();
+                onOpenLearning?.();
+              }}
+              className="px-4 py-2 rounded-xl bg-white text-indigo-700 text-xs sm:text-sm font-bold hover:bg-indigo-50 cursor-pointer"
+            >
+              Aprender ahora
+            </button>
+            <button
+              onClick={dismissWelcome}
+              className="px-3 py-2 rounded-xl bg-indigo-500/60 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold cursor-pointer"
+            >
+              Ir al sistema
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Encabezado y estado de conexión */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Centro de Operaciones</h1>
           <p className="text-sm text-slate-600 mt-0.5">
-            Ferretería Carnevale · Control diario del depósito ({activeProducts.length} productos activos)
+            Ferretería Carnevale · {activeProducts.length} productos activos en el depósito
           </p>
         </div>
         <div
@@ -71,49 +130,84 @@ export const OperationsHomeView: React.FC<OperationsHomeViewProps> = ({
         </div>
       </div>
 
-      {/* Acciones rápidas prioritarias (optimizadas para celular) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      {/* 4 Acciones Principales Simplificadas */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <button
-          onClick={() => onNavigate('products')}
-          className="p-4 rounded-2xl bg-indigo-600 text-white text-left hover:bg-indigo-700 transition-all shadow-sm active:scale-[0.99]"
+          onClick={() => onNavigate('logistics')}
+          className="p-4 rounded-2xl bg-white border border-slate-200 text-left hover:border-indigo-400 transition-all shadow-sm active:scale-[0.99] cursor-pointer"
         >
-          <Search className="w-6 h-6 mb-2 opacity-90" />
-          <p className="font-bold text-sm sm:text-base">Buscar producto</p>
-          <p className="text-xs text-indigo-100 mt-0.5">Consultar stock y ubicación</p>
+          <Package className="w-6 h-6 mb-2 text-indigo-600" />
+          <p className="font-bold text-base text-slate-900">Preparar mercadería</p>
+          <p className="text-xs text-slate-500 mt-1">
+            Usá esta opción cuando la mercadería todavía está en la ferretería. No suma stock.
+          </p>
         </button>
 
         <button
           onClick={() => onNavigate('logistics')}
-          className="p-4 rounded-2xl bg-white border border-slate-200 text-left hover:border-indigo-400 transition-all shadow-sm active:scale-[0.99]"
+          className="p-4 rounded-2xl bg-white border border-slate-200 text-left hover:border-emerald-400 transition-all shadow-sm active:scale-[0.99] cursor-pointer"
         >
-          <Truck className="w-6 h-6 mb-2 text-indigo-600" />
-          <p className="font-bold text-sm sm:text-base text-slate-900">Cajas y Retiros</p>
-          <p className="text-xs text-slate-500 mt-0.5">
-            {pendingBoxes.length} caja{pendingBoxes.length === 1 ? '' : 's'} pendiente{pendingBoxes.length === 1 ? '' : 's'}
+          <Truck className="w-6 h-6 mb-2 text-emerald-600" />
+          <p className="font-bold text-base text-slate-900">Recibir mercadería</p>
+          <p className="text-xs text-slate-500 mt-1">
+            {pendingBoxes.length} caja{pendingBoxes.length === 1 ? '' : 's'} pendiente{pendingBoxes.length === 1 ? '' : 's'}. Confirmá lo que llegó al depósito.
           </p>
         </button>
 
         <button
-          onClick={() => onNavigate('counts')}
-          className="p-4 rounded-2xl bg-white border border-slate-200 text-left hover:border-indigo-400 transition-all shadow-sm active:scale-[0.99]"
+          onClick={() => onNavigate('logistics')}
+          className="p-4 rounded-2xl bg-white border border-slate-200 text-left hover:border-rose-400 transition-all shadow-sm active:scale-[0.99] cursor-pointer"
         >
-          <ClipboardCheck className="w-6 h-6 mb-2 text-emerald-600" />
-          <p className="font-bold text-sm sm:text-base text-slate-900">Conteo físico</p>
-          <p className="text-xs text-slate-500 mt-0.5">
-            {activeCounts.length > 0 ? `${activeCounts.length} en curso` : 'Iniciar control'}
+          <ArrowUpCircle className="w-6 h-6 mb-2 text-rose-600" />
+          <p className="font-bold text-base text-slate-900">Retirar mercadería</p>
+          <p className="text-xs text-slate-500 mt-1">
+            Registrá retiros de uno o varios productos que sacás físicamente del depósito.
           </p>
         </button>
 
         <button
-          onClick={() => onNavigate('alerts')}
-          className="p-4 rounded-2xl bg-white border border-slate-200 text-left hover:border-rose-400 transition-all shadow-sm active:scale-[0.99]"
+          onClick={() => onNavigate('products')}
+          className="p-4 rounded-2xl bg-indigo-600 text-white text-left hover:bg-indigo-700 transition-all shadow-sm active:scale-[0.99] cursor-pointer"
         >
-          <Bell className={`w-6 h-6 mb-2 ${highAlerts.length > 0 ? 'text-rose-600' : 'text-slate-500'}`} />
-          <p className="font-bold text-sm sm:text-base text-slate-900">Alertas</p>
-          <p className="text-xs text-slate-500 mt-0.5">
-            {alerts.length} activa{alerts.length === 1 ? '' : 's'} ({highAlerts.length} alta)
+          <Search className="w-6 h-6 mb-2 opacity-90" />
+          <p className="font-bold text-base">Buscar producto</p>
+          <p className="text-xs text-indigo-100 mt-1">
+            Consultá stock, marca y ubicación escribiendo nombre, medida o marca.
           </p>
         </button>
+      </div>
+
+      {/* Acceso destacado al aprendizaje interactivo y Modo Práctica */}
+      <div className="bg-gradient-to-r from-amber-50 to-indigo-50 rounded-2xl border border-indigo-200/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-white border border-indigo-100 flex items-center justify-center text-indigo-600 shrink-0">
+            <GraduationCap className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-sm font-bold text-slate-900">¿No sabés cómo hacerlo? Aprendé paso a paso</p>
+            <p className="text-xs text-slate-600">
+              10 tutoriales cortos en español y un Modo Práctica seguro que no toca el stock real.
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          {onOpenPractice && (
+            <button
+              onClick={onOpenPractice}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 text-xs font-bold cursor-pointer"
+            >
+              <FlaskConical className="w-3.5 h-3.5" />
+              Modo Práctica
+            </button>
+          )}
+          <button
+            onClick={() => (onOpenLearning ? onOpenLearning() : onNavigate('help'))}
+            className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
+          >
+            Ver tutoriales
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
       </div>
 
       {/* Tareas que requieren atención hoy */}
@@ -157,37 +251,48 @@ export const OperationsHomeView: React.FC<OperationsHomeViewProps> = ({
         )}
       </div>
 
-      {/* Accesos secundarios rápidos */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      {/* Herramientas avanzadas compactas */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <button
+          onClick={() => onNavigate('counts')}
+          className="flex items-center justify-between p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-slate-300 cursor-pointer"
+        >
+          <span className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-800">
+            <ClipboardCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+            Conteos {activeCounts.length > 0 ? `(${activeCounts.length})` : ''}
+          </span>
+          <ArrowRight className="w-4 h-4 text-slate-400" />
+        </button>
+
         <button
           onClick={() => onNavigate('sectors')}
-          className="flex items-center justify-between p-4 rounded-2xl bg-white border border-slate-200 hover:border-slate-300"
+          className="flex items-center justify-between p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-slate-300 cursor-pointer"
         >
-          <span className="flex items-center gap-2.5 text-sm font-semibold text-slate-800">
-            <MapPin className="w-4 h-4 text-indigo-600" />
-            Sectores del depósito
+          <span className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-800">
+            <MapPin className="w-4 h-4 text-indigo-600 shrink-0" />
+            Sectores (3)
+          </span>
+          <ArrowRight className="w-4 h-4 text-slate-400" />
+        </button>
+
+        <button
+          onClick={() => onNavigate('alerts')}
+          className="flex items-center justify-between p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-slate-300 cursor-pointer"
+        >
+          <span className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-800">
+            <Bell className="w-4 h-4 text-rose-600 shrink-0" />
+            Alertas ({alerts.length})
           </span>
           <ArrowRight className="w-4 h-4 text-slate-400" />
         </button>
 
         <button
           onClick={() => onNavigate('stats')}
-          className="flex items-center justify-between p-4 rounded-2xl bg-white border border-slate-200 hover:border-slate-300"
+          className="flex items-center justify-between p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-slate-300 cursor-pointer"
         >
-          <span className="flex items-center gap-2.5 text-sm font-semibold text-slate-800">
-            <BarChart3 className="w-4 h-4 text-indigo-600" />
-            Estadísticas y CSV
-          </span>
-          <ArrowRight className="w-4 h-4 text-slate-400" />
-        </button>
-
-        <button
-          onClick={() => onNavigate('quality')}
-          className="flex items-center justify-between p-4 rounded-2xl bg-white border border-slate-200 hover:border-slate-300"
-        >
-          <span className="flex items-center gap-2.5 text-sm font-semibold text-slate-800">
-            <Package className="w-4 h-4 text-indigo-600" />
-            Calidad del inventario
+          <span className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-800">
+            <BarChart3 className="w-4 h-4 text-indigo-600 shrink-0" />
+            Estadísticas
           </span>
           <ArrowRight className="w-4 h-4 text-slate-400" />
         </button>
