@@ -3,6 +3,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useProductos } from '@/hooks/useProductos';
 import { useMovimientos } from '@/hooks/useMovimientos';
 import { useBorradores } from '@/hooks/useBorradores';
+import { useLogistica } from '@/hooks/useLogistica';
 import { useToast } from '@/context/ToastContext';
 import { Producto, ProductoInput } from '@/types/product';
 import { Movimiento } from '@/types/movement';
@@ -13,6 +14,7 @@ import { MobileNav } from '@/components/layout/MobileNav';
 import { DashboardView } from '@/pages/DashboardView';
 import { ProductsView } from '@/pages/ProductsView';
 import { MovementsView } from '@/pages/MovementsView';
+import { LogisticsView } from '@/pages/LogisticsView';
 import { DuplicatesView } from '@/pages/DuplicatesView';
 import { HelpGuideView } from '@/pages/HelpGuideView';
 import { QuickNotesPanel } from '@/components/notes/QuickNotesPanel';
@@ -55,7 +57,31 @@ export const App: React.FC = () => {
     processDraft,
   } = useBorradores();
 
+  const {
+    boxes,
+    transfers,
+    withdrawals,
+    createBox,
+    updateBoxItems,
+    transitionBoxStatus,
+    recordBoxPrintRequest,
+    createTransfer,
+    receiveBoxItems,
+    confirmMultiWithdrawal,
+  } = useLogistica();
+
   const [activeSection, setActiveSection] = useState<NavSection>('inicio');
+  const [qrBoxCode, setQrBoxCode] = useState<string | null>(null);
+
+  // Detectar ruta directa desde QR (?caja=C-000001) protegida por autenticación
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const cajaParam = params.get('caja');
+    if (cajaParam) {
+      setQrBoxCode(cajaParam.trim().toUpperCase());
+      setActiveSection('logistica');
+    }
+  }, []);
 
   // Estado de modales
   const [productModalOpen, setProductModalOpen] = useState(false);
@@ -212,6 +238,7 @@ export const App: React.FC = () => {
   const sectionTitles: Record<NavSection, string> = {
     inicio: 'Control de Depósito',
     productos: 'Existencias e Inventario',
+    logistica: 'Logística de Cajas y Retiros',
     movimientos: 'Historial de Movimientos',
     notas: 'Recordatorios y Notas Rápidas',
     duplicados: 'Centro de Productos Duplicados',
@@ -278,6 +305,24 @@ export const App: React.FC = () => {
                   onRestoreProduct={handleRestoreProduct}
                   onViewHistory={handleOpenHistory}
                   onViewDetail={handleOpenDetail}
+                />
+              )}
+
+              {activeSection === 'logistica' && (
+                <LogisticsView
+                  products={activeProducts}
+                  boxes={boxes}
+                  transfers={transfers}
+                  withdrawals={withdrawals}
+                  initialBoxCode={qrBoxCode}
+                  onClearInitialBoxCode={() => setQrBoxCode(null)}
+                  onCreateBox={createBox}
+                  onUpdateBox={updateBoxItems}
+                  onTransitionBox={transitionBoxStatus}
+                  onPrintRequest={recordBoxPrintRequest}
+                  onCreateTransfer={createTransfer}
+                  onReceiveBox={receiveBoxItems}
+                  onConfirmWithdrawal={confirmMultiWithdrawal}
                 />
               )}
 

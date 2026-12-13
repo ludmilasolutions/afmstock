@@ -170,6 +170,61 @@ service cloud.firestore {
     }
 
     // =========================================================================
+    // COLECCIONES LOGÍSTICAS (Mega Misión 03)
+    // =========================================================================
+    match /contadores/{counterId} {
+      allow read, create, update: if isAuthorizedAccount();
+      allow delete: if false;
+    }
+
+    match /cajas/{cajaId} {
+      allow read: if isAuthorizedAccount();
+      allow create: if isAuthorizedAccount()
+        && request.resource.data.keys().hasAll(['codigo', 'estado', 'version', 'items'])
+        && request.resource.data.codigo is string
+        && request.resource.data.codigo.size() > 0
+        && request.resource.data.items is list
+        && request.resource.data.items.size() > 0;
+      allow update: if isAuthorizedAccount()
+        && request.resource.data.codigo == resource.data.codigo
+        && resource.data.estado != 'cancelada'
+        && resource.data.estado != 'recibida_completa'
+        // Si cambia a estado de recepción, exigir al menos un movimiento creado atómicamente
+        && (
+          !(request.resource.data.estado in ['recibida_parcial', 'recibida_completa'])
+          || (
+            request.resource.data.ultimaRecepcionMovimientoIds is list
+            && request.resource.data.ultimaRecepcionMovimientoIds.size() > 0
+            && existsAfter(/databases/$(database)/documents/movimientos/$(request.resource.data.ultimaRecepcionMovimientoIds[0]))
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /traslados/{trasladoId} {
+      allow read: if isAuthorizedAccount();
+      allow create: if isAuthorizedAccount()
+        && request.resource.data.keys().hasAll(['codigo', 'cajaIds', 'estado'])
+        && request.resource.data.cajaIds is list
+        && request.resource.data.cajaIds.size() > 0;
+      allow update: if isAuthorizedAccount()
+        && request.resource.data.codigo == resource.data.codigo;
+      allow delete: if false;
+    }
+
+    match /retiros/{retiroId} {
+      allow read: if isAuthorizedAccount();
+      allow create: if isAuthorizedAccount()
+        && request.resource.data.keys().hasAll(['codigo', 'items', 'movimientoIds'])
+        && request.resource.data.items is list
+        && request.resource.data.items.size() > 0
+        && request.resource.data.movimientoIds is list
+        && request.resource.data.movimientoIds.size() > 0
+        && existsAfter(/databases/$(database)/documents/movimientos/$(request.resource.data.movimientoIds[0]));
+      allow update, delete: if false;
+    }
+
+    // =========================================================================
     // COLECCIÓN: usuarios (Bloqueada al cliente)
     // =========================================================================
     match /usuarios/{userId} {
