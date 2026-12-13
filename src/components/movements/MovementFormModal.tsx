@@ -149,7 +149,7 @@ export const MovementFormModal: React.FC<MovementFormModalProps> = ({
             <input
               type="text"
               required
-              placeholder="Buscar por nombre o código..."
+              placeholder="Buscar por nombre, marca o código..."
               value={searchProd}
               onChange={(e) => {
                 setSearchProd(e.target.value);
@@ -178,9 +178,12 @@ export const MovementFormModal: React.FC<MovementFormModalProps> = ({
                       onClick={() => handleSelectProduct(p)}
                       className="p-2.5 hover:bg-indigo-50/40 cursor-pointer flex items-center justify-between text-xs transition-colors"
                     >
-                      <div className="flex flex-col pr-2">
-                        <span className="font-semibold text-slate-900">{p.nombre}</span>
-                        <span className="font-mono text-slate-500 text-[11px] font-medium">{p.codigo || 'S/C'}</span>
+                      <div className="flex flex-col pr-2 min-w-0">
+                        <span className="font-semibold text-slate-900 truncate">{p.nombre}</span>
+                        <span className="text-[11px] font-semibold text-indigo-700">
+                          {p.marca && p.marca.trim() ? p.marca : <span className="text-slate-400 font-normal">Sin marca</span>}
+                          <span className="font-mono text-slate-400 font-normal ml-1.5">· {p.codigo || 'S/C'}</span>
+                        </span>
                       </div>
                       <span className={`font-mono font-bold ${status.colorClass}`}>
                         Stock: {p.cantidad ?? 0}
@@ -197,7 +200,9 @@ export const MovementFormModal: React.FC<MovementFormModalProps> = ({
         {selectedProduct && (
           <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200/80 flex items-center justify-between text-xs">
             <div>
-              <span className="text-slate-500 font-medium block">Stock Disponible en Depósito:</span>
+              <span className="text-slate-500 font-medium block">
+                {selectedProduct.marca?.trim() ? `Marca: ${selectedProduct.marca} · ` : 'Sin marca · '}Stock Disponible:
+              </span>
               <strong className="text-sm font-mono text-slate-900">
                 {selectedProduct.cantidad ?? 0} unidades
               </strong>
