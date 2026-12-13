@@ -113,7 +113,15 @@ async function main() {
 
   const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false } });
 
-  const productos = readBackupCollection('productos').map((p) => ({
+  const rawProductos = readBackupCollection('productos');
+  const rawMovimientos = readBackupCollection('movimientos');
+  const rawHistorial = readBackupCollection('historialEdiciones');
+  const rawBorradores = readBackupCollection('borradores');
+  const rawUsuarios = readBackupCollection('usuarios');
+
+  const cuarentena = [];
+
+  const productos = rawProductos.map((p) => ({
     id: p.id,
     codigo: String(p.codigo || p.sku || '').trim(),
     nombre: String(p.nombre || 'Sin nombre').trim(),
@@ -129,43 +137,101 @@ async function main() {
     aliases: Array.isArray(p.aliases) ? p.aliases.map(String) : [],
     codigos_alternativos: Array.isArray(p.codigosAlternativos) ? p.codigosAlternativos.map(String) : [],
     ultimo_movimiento_id: p.ultimoMovimientoId ? String(p.ultimoMovimientoId) : null,
-    created_at: p.createTime || new Date().toISOString(),
-    updated_at: p.updateTime || new Date().toISOString(),
+    created_at: p.fechaCreacion || p.createTime || new Date().toISOString(),
+    updated_at: p.fechaEdicion || p.updateTime || new Date().toISOString(),
   }));
 
   const validTypes = new Set(['entrada', 'salida', 'creacion', 'ajuste_positivo', 'ajuste_negativo', 'reversion', 'unificacion']);
-  const movimientos = readBackupCollection('movimientos')
-    .filter((m) => Number(m.cantidad) > 0 && validTypes.has(m.tipo))
-    .map((m) => ({
-      id: m.id,
-      operation_id: m.operationId ? String(m.operationId) : m.id,
-      producto_id: String(m.productoId || ''),
-      producto_nombre: String(m.productoNombre || 'Desconocido'),
-      tipo: m.tipo,
-      cantidad: Number(m.cantidad),
-      stock_anterior: Math.max(0, Number(m.stockAnterior) || 0),
-      stock_posterior: Math.max(0, Number(m.stockPosterior) || 0),
-      nota: String(m.nota || ''),
-      revertido: m.revertido === true,
-      revertido_por_id: m.revertidoPorId ? String(m.revertidoPorId) : null,
-      usuario: String(m.usuario || 'ferreteriacarnevale@gmail.com'),
-      created_at: m.fecha || m.createTime || new Date().toISOString(),
-    }));
+  const movimientos = [];
+  for (const m of rawMovimientos) {
+    if (Number(m.cantidad) > 0 && validTypes.has(m.tipo)) {
+      movimientos.push({
+        id: m.id,
+        operation_id: m.operationId ? String(m.operationId) : m.id,
+        producto_id: String(m.productoId || ''),
+        producto_nombre: String(m.productoNombre || 'Desconocido'),
+        tipo: m.tipo,
+        cantidad: Number(m.cantidad),
+        stock_anterior: Math.max(0, Number(m.stockAnterior) || 0),
+        stock_posterior: Math.max(0, Number(m.stockPosterior) || 0),
+        nota: String(m.nota || ''),
+        revertido: m.revertido === true,
+        revertido_por_id: m.revertidoPorId ? String(m.revertidoPorId) : null,
+        usuario: String(m.usuario || 'ferreteriacarnevale@gmail.com'),
+        created_at: m.fecha || m.createTime || new Date().toISOString(),
+      });
+    } else {
+      cuarentena.push({
+        id: `movimientos_${m.id}`,
+        coleccion_origen: 'movimientos',
+        documento_original: m,
+        fecha_original: String(m.fecha || m.createTime || ''),
+        motivo_incompatibilidad: `Cantidad inválida (${m.cantidad}) o tipo incompatible (${m.tipo})`,
+      });
+    }
+  }
 
-  const borradores = readBackupCollection('borradores')
-    .filter((b) => String(b.texto || '').trim().length > 0)
-    .map((b) => ({
-      id: b.id,
-      texto: String(b.texto).trim(),
-      procesado: b.procesado === true,
-      created_at: b.fecha || b.createTime || new Date().toISOString(),
-    }));
+  const validHistTypes = new Set(['creacion', 'edicion', 'ajuste', 'archivado', 'restauracion', 'unificacion']);
+  const historial = [];
+  for (const h of rawHistorial) {
+    const tipoNorm = validHistTypes.has(h.tipo) ? h.tipo : 'edicion';
+    historial.push({
+      id: h.id,
+      producto_id: String(h.productoId || 'sin_producto'),
+      tipo: tipoNorm,
+      cambios: h,
+      usuario: String(h.usuario || 'ferreteriacarnevale@gmail.com'),
+      created_at: h.fecha || h.createTime || new Date().toISOString(),
+    });
+  }
 
-  console.log(`[Migración] Migrando ${productos.length} productos, ${movimientos.length} movimientos, ${borradores.length} borradores...`);
+  const borradores = [];
+  for (const b of rawBorradores) {
+    if (String(b.texto || '').trim().length > 0) {
+      borradores.push({
+        id: b.id,
+        texto: String(b.texto).trim(),
+        procesado: b.procesado === true,
+        created_at: b.fecha || b.createTime || new Date().toISOString(),
+      });
+    } else {
+      cuarentena.push({
+        id: `borradores_${b.id}`,
+        coleccion_origen: 'borradores',
+        documento_original: b,
+        fecha_original: String(b.fecha || b.createTime || ''),
+        motivo_incompatibilidad: 'Borrador histórico sin texto',
+      });
+    }
+  }
+
+  for (const u of rawUsuarios) {
+    cuarentena.push({
+      id: `usuarios_${u.id}`,
+      coleccion_origen: 'usuarios',
+      documento_original: u,
+      fecha_original: String(u.createTime || ''),
+      motivo_incompatibilidad: 'Registro histórico de usuarios preservado en archivo privado (sin habilitar cuentas)',
+    });
+  }
+
   const nProd = await upsertInBatches(supabase, 'productos', productos);
   const nMov = await upsertInBatches(supabase, 'movimientos', movimientos);
+  const nHist = await upsertInBatches(supabase, 'historial_ediciones', historial);
   const nBor = await upsertInBatches(supabase, 'borradores', borradores);
-  console.log(`[Migración] COMPLETADA: ${nProd} productos, ${nMov} movimientos, ${nBor} borradores.`);
+  const nCuar = await upsertInBatches(supabase, 'archivo_historico_cuarentena', cuarentena);
+
+  const movCuar = cuarentena.filter((c) => c.coleccion_origen === 'movimientos').length;
+  const borCuar = cuarentena.filter((c) => c.coleccion_origen === 'borradores').length;
+  const usuCuar = cuarentena.filter((c) => c.coleccion_origen === 'usuarios').length;
+
+  console.log('\n=== MATRIZ DE CONCILIACIÓN DE MIGRACIÓN (0 PÉRDIDA) ===');
+  console.log(`productos          | orig: ${rawProductos.length} | migrados: ${nProd} | cuarentena: 0 | diff: ${rawProductos.length - nProd}`);
+  console.log(`movimientos        | orig: ${rawMovimientos.length} | migrados: ${nMov} | cuarentena: ${movCuar} | diff: ${rawMovimientos.length - nMov - movCuar}`);
+  console.log(`historialEdiciones | orig: ${rawHistorial.length} | migrados: ${nHist} | cuarentena: 0 | diff: ${rawHistorial.length - nHist}`);
+  console.log(`borradores         | orig: ${rawBorradores.length} | migrados: ${nBor} | cuarentena: ${borCuar} | diff: ${rawBorradores.length - nBor - borCuar}`);
+  console.log(`usuarios           | orig: ${rawUsuarios.length} | migrados: 0 | cuarentena: ${usuCuar} | diff: ${rawUsuarios.length - usuCuar}`);
+  console.log(`TOTAL CUARENTENA   | ${nCuar} registros preservados íntegramente.`);
 }
 
 main().catch((err) => {
