@@ -43,9 +43,45 @@ export function useLogistica() {
       supabase.from('traslados').select('*').order('created_at', { ascending: false }).limit(50),
       supabase.from('retiros').select('*').order('created_at', { ascending: false }).limit(100),
     ]);
-    setBoxes((bRes.data || []) as any);
-    setTransfers((tRes.data || []) as any);
-    setWithdrawals((rRes.data || []) as any);
+    setBoxes(
+      (bRes.data || []).map((r: any) => ({
+        id: r.id,
+        codigo: r.codigo,
+        estado: r.estado,
+        version: r.version ?? 1,
+        items: Array.isArray(r.items) ? r.items : [],
+        observaciones: r.observaciones || '',
+        trasladoId: r.traslado_id || undefined,
+        trasladoCodigo: r.traslado_codigo || undefined,
+        ultimaVersionImpresa: r.ultima_version_impresa ?? undefined,
+        fechaCreacion: r.created_at,
+        fechaActualizacion: r.updated_at,
+        historialEventos: Array.isArray(r.historial_eventos) ? r.historial_eventos : [],
+      }))
+    );
+    setTransfers(
+      (tRes.data || []).map((r: any) => ({
+        id: r.id,
+        codigo: r.codigo,
+        cajaIds: Array.isArray(r.caja_ids) ? r.caja_ids : [],
+        cajaCodigos: Array.isArray(r.caja_codigos) ? r.caja_codigos : [],
+        estado: r.estado,
+        observaciones: r.observaciones || '',
+        fechaCreacion: r.created_at,
+      }))
+    );
+    setWithdrawals(
+      (rRes.data || []).map((r: any) => ({
+        id: r.id,
+        codigo: r.codigo,
+        estado: r.estado || 'confirmado',
+        items: Array.isArray(r.items) ? r.items : [],
+        observaciones: r.observaciones || '',
+        operationId: r.operation_id || r.id,
+        movimientoIds: Array.isArray(r.movimiento_ids) ? r.movimiento_ids : [],
+        fechaCreacion: r.created_at,
+      }))
+    );
     setLoading(false);
   }, []);
 
