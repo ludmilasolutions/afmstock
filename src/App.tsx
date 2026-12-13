@@ -21,6 +21,13 @@ import { ProductDetailModal } from '@/components/products/ProductDetailModal';
 import { MovementFormModal } from '@/components/movements/MovementFormModal';
 import { ConfirmModal } from '@/components/common/ConfirmModal';
 import { Spinner } from '@/components/common/Spinner';
+import { InteractiveTourOverlay } from '@/components/learning/InteractiveTourOverlay';
+import { PracticeSandboxModal } from '@/components/learning/PracticeSandboxModal';
+import {
+  getCompletedTutorials,
+  markTutorialCompleted,
+  type InteractiveTutorial,
+} from '@/data/tutorialsData';
 import { Plus, WifiOff } from 'lucide-react';
 
 // Code splitting por módulo (Fase D — Optimización de bundle)
@@ -131,6 +138,9 @@ export const App: React.FC = () => {
 
   const [activeSection, setActiveSection] = useState<NavSection>('inicio');
   const [qrBoxCode, setQrBoxCode] = useState<string | null>(null);
+  const [activeTutorial, setActiveTutorial] = useState<InteractiveTutorial | null>(null);
+  const [practiceOpen, setPracticeOpen] = useState(false);
+  const [completedTutorials, setCompletedTutorials] = useState<string[]>(() => getCompletedTutorials());
 
   // Detectar ruta directa desde QR (?caja=C-000001) protegida por autenticación
   useEffect(() => {
@@ -356,6 +366,8 @@ export const App: React.FC = () => {
                   counts={physicalCounts}
                   alerts={activeAlerts}
                   onNavigate={navigateFriendly}
+                  onOpenLearning={() => setActiveSection('ayuda')}
+                  onOpenPractice={() => setPracticeOpen(true)}
                 />
               )}
 
@@ -463,7 +475,13 @@ export const App: React.FC = () => {
                 />
               )}
 
-              {activeSection === 'ayuda' && <HelpGuideView />}
+              {activeSection === 'ayuda' && (
+                <HelpGuideView
+                  onStartTutorial={(tut) => setActiveTutorial(tut)}
+                  onOpenPractice={() => setPracticeOpen(true)}
+                  completedTutorials={completedTutorials}
+                />
+              )}
             </Suspense>
           )}
         </main>
@@ -568,6 +586,19 @@ export const App: React.FC = () => {
         onConfirm={handleExecuteRevertMovement}
         onCancel={() => setConfirmRevertOpen(false)}
       />
+      {/* Asistente interactivo de tutoriales */}
+      <InteractiveTourOverlay
+        tutorial={activeTutorial}
+        onNavigate={navigateFriendly}
+        onComplete={(id) => {
+          setCompletedTutorials(markTutorialCompleted(id));
+          showToast('¡Tutorial completado! Podés repetirlo cuando quieras.', 'success');
+        }}
+        onClose={() => setActiveTutorial(null)}
+      />
+
+      {/* Modo Práctica Seguro 100% aislado */}
+      <PracticeSandboxModal isOpen={practiceOpen} onClose={() => setPracticeOpen(false)} />
     </div>
   );
 };
