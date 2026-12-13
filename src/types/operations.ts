@@ -54,6 +54,7 @@ export interface CountItem {
   productoId: string;
   productoNombre: string;
   productoCodigo: string;
+  productoMarca?: string;
   sector?: string;
   stockTeoricoInicio: number;
   cantidadFisica: number | null;

@@ -128,6 +128,7 @@ export async function createBox(
       productoId: it.productoId,
       productoNombre: it.productoNombre,
       productoCodigo: it.productoCodigo || '',
+      ...(it.productoMarca ? { productoMarca: it.productoMarca } : {}),
       cantidadEsperada: it.cantidadEsperada,
       cantidadRecibida: 0,
     }));

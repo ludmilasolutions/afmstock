@@ -58,7 +58,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
     const itemsRows = box.items
       .map(
         (it) =>
-          `<tr><td style="padding:3px 0;word-break:break-word;">${it.productoNombre}</td><td style="padding:3px 0 3px 6px;text-align:right;font-weight:bold;white-space:nowrap;">${it.cantidadEsperada}</td></tr>`
+          `<tr><td style="padding:3px 0;word-break:break-word;">${it.productoNombre}${it.productoMarca ? `<br/><span style="font-size:10px;font-weight:bold;">[${it.productoMarca}]</span>` : ''}</td><td style="padding:3px 0 3px 6px;text-align:right;font-weight:bold;white-space:nowrap;">${it.cantidadEsperada}</td></tr>`
       )
       .join('');
 
@@ -154,7 +154,10 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
           <div className="flex flex-col gap-1">
             {box.items.map((it) => (
               <div key={it.productoId} className="flex justify-between gap-2 text-[11px]">
-                <span className="break-words">{it.productoNombre}</span>
+                <span className="break-words">
+                  {it.productoNombre}
+                  {it.productoMarca && <strong className="ml-1">[{it.productoMarca}]</strong>}
+                </span>
                 <strong className="flex-shrink-0">{it.cantidadEsperada}</strong>
               </div>
             ))}

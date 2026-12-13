@@ -10,6 +10,7 @@ export interface BoxItem {
   productoId: string;
   productoNombre: string;
   productoCodigo: string;
+  productoMarca?: string;
   cantidadEsperada: number;
   cantidadRecibida: number;
 }
@@ -52,6 +53,7 @@ export interface RetiroItem {
   productoId: string;
   productoNombre: string;
   productoCodigo: string;
+  productoMarca?: string;
   cantidad: number;
 }
 

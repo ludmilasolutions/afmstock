@@ -262,7 +262,8 @@ export const SectorsView: React.FC<SectorsViewProps> = ({ products, config }) =>
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-slate-900 truncate">{p.nombre}</p>
                     <p className="text-xs text-slate-500">
-                      {p.codigo || 'Sin código'} · Stock: <span className="font-semibold text-slate-700">{p.cantidad}</span>
+                      {p.marca ? <span className="font-semibold text-indigo-700">{p.marca}</span> : <span>Sin marca</span>}
+                      {' · '}{p.codigo || 'Sin código'} · Stock: <span className="font-semibold text-slate-700">{p.cantidad}</span>
                     </p>
                   </div>
                 </div>

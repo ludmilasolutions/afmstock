@@ -38,7 +38,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     summary:
       'Regla fundamental: La mercadería preparada en la ferretería no forma parte del stock del depósito hasta confirmar su recepción física.',
     steps: [
-      { title: '1. Buscar y evitar duplicados', detail: 'Usá el buscador por nombre, código o medida antes de crear un artículo nuevo.' },
+      { title: '1. Buscar por nombre y marca', detail: 'Combiná palabras en cualquier orden (ej. "lampara 7w fria candela" o "mecha 8mm bosch") y filtrá por marca o categoría.' },
       { title: '2. Preparar e identificar una caja', detail: 'En Logística, armá la caja (código C-XXXXXX) e imprimí o anotá el código. Esto NO suma stock.' },
       { title: '3. Recibir mercadería en el depósito', detail: 'Escaneá el QR o buscá el código C-XXXXXX y confirmá la recepción total o parcial para sumar stock.' },
       { title: '4. Retirar mercadería', detail: 'Usá "Retiro múltiple" en Logística o "Salida" en Movimientos para descontar stock.' },

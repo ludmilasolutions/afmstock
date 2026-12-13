@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Producto } from '@/types/product';
 import { SearchEngine } from '@/search/searchEngine';
+import { extractUniqueBrands, normalizeBrandKey } from '@/utils/brand';
 import { ProductTable } from '@/components/products/ProductTable';
 import { ProductCard } from '@/components/products/ProductCard';
 import { Button } from '@/components/common/Button';
@@ -33,6 +34,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
 }) => {
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState(initialCategory);
+  const [selectedBrand, setSelectedBrand] = useState('');
   const [stockFilter, setStockFilter] = useState<'all' | 'low' | 'critical' | 'archived'>(initialStockFilter);
   const [sortField, setSortField] = useState<'nombre' | 'cantidad' | 'codigo'>('nombre');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
@@ -46,6 +48,9 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
     return Array.from(set).sort((a, b) => a.localeCompare(b, 'es'));
   }, [products]);
 
+  // Marcas únicas normalizadas en memoria (0 lecturas extra a Firestore)
+  const brands = useMemo(() => extractUniqueBrands(products), [products]);
+
   const activeCount = useMemo(() => products.filter((p) => !p.archivado).length, [products]);
   const archivedCount = useMemo(() => products.filter((p) => p.archivado === true).length, [products]);
 
@@ -58,6 +63,13 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
     // 1. Filtro por categoría (se aplica primero para acotar el universo)
     if (selectedCategory) {
       result = result.filter((p) => p.categoria === selectedCategory);
+    }
+
+    // 1b. Filtro por marca normalizada
+    if (selectedBrand === '__sin_marca__') {
+      result = result.filter((p) => !normalizeBrandKey(p.marca));
+    } else if (selectedBrand) {
+      result = result.filter((p) => normalizeBrandKey(p.marca) === selectedBrand);
     }
 
     // 2. Filtro por nivel de stock
@@ -86,7 +98,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
     }
 
     return result;
-  }, [products, search, selectedCategory, stockFilter, sortField, sortOrder]);
+  }, [products, search, selectedCategory, selectedBrand, stockFilter, sortField, sortOrder]);
 
   const handleSort = (field: 'nombre' | 'cantidad' | 'codigo') => {
     if (sortField === field) {
@@ -212,6 +224,26 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
             )}
 
             {categories.length > 0 && <span className="text-slate-300 font-light select-none">|</span>}
+
+            {/* Filtro dinámico por marca normalizada */}
+            <select
+              aria-label="Filtrar por marca"
+              value={selectedBrand}
+              onChange={(e) => setSelectedBrand(e.target.value)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold border outline-none cursor-pointer transition-colors ${
+                selectedBrand
+                  ? 'bg-indigo-50 text-indigo-800 border-indigo-300'
+                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              <option value="">Todas las marcas</option>
+              {brands.map((b) => (
+                <option key={b.key} value={b.key}>
+                  {b.label} ({b.count})
+                </option>
+              ))}
+              <option value="__sin_marca__">Sin marca</option>
+            </select>
 
             {/* H-UX-03: Botón para resetear categoría cuando hay una seleccionada */}
             {selectedCategory && (

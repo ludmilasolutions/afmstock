@@ -1,6 +1,7 @@
 import React from 'react';
 import { Producto } from '@/types/product';
 import { SearchEngine } from '@/search/searchEngine';
+import { formatBrandLabel } from '@/utils/brand';
 import { Badge } from '@/components/common/Badge';
 import { MapPin, Tag, SlidersHorizontal, Edit3, Archive, RotateCcw, History } from 'lucide-react';
 
@@ -38,9 +39,19 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           <h4 className="font-semibold text-slate-900 text-sm leading-snug group-hover:text-indigo-600 transition-colors">
             {SearchEngine.highlightReact(product.nombre, searchQuery)}
           </h4>
-          <span className="text-[11px] font-mono text-slate-500 font-semibold">
-            {SearchEngine.highlightReact(product.codigo || 'S/C', searchQuery)}
-          </span>
+          <div className="flex items-center flex-wrap gap-1.5 mt-0.5">
+            {product.marca && product.marca.trim() ? (
+              <span className="text-xs font-semibold text-indigo-700/90">
+                {SearchEngine.highlightReact(formatBrandLabel(product.marca), searchQuery)}
+              </span>
+            ) : (
+              <span className="text-[11px] text-slate-400">Sin marca</span>
+            )}
+            <span className="text-slate-300">·</span>
+            <span className="text-[11px] font-mono text-slate-500 font-semibold">
+              {SearchEngine.highlightReact(product.codigo || 'S/C', searchQuery)}
+            </span>
+          </div>
         </div>
 
         <div className="flex flex-col items-end flex-shrink-0">
@@ -66,9 +77,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             <MapPin className="w-3 h-3 text-slate-500" />
             {product.ubicacion}
           </span>
-        )}
-        {product.marca && (
-          <span className="text-[11px] text-slate-500 font-medium">· {product.marca}</span>
         )}
       </div>
 

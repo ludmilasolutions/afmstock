@@ -83,6 +83,7 @@ export const MultiWithdrawalModal: React.FC<MultiWithdrawalModalProps> = ({
           productoId: selectedProd.id,
           productoNombre: selectedProd.nombre,
           productoCodigo: selectedProd.codigo || '',
+          ...(selectedProd.marca ? { productoMarca: selectedProd.marca } : {}),
           cantidad: qty,
         },
       ]);

@@ -78,6 +78,7 @@ export const PhysicalCountView: React.FC<PhysicalCountViewProps> = ({ products, 
         productoId: p.id,
         productoNombre: p.nombre,
         productoCodigo: p.codigo || '',
+        ...(p.marca ? { productoMarca: p.marca } : {}),
         sector: p.sector || '',
         stockTeoricoInicio: p.cantidad || 0,
         cantidadFisica: null,
@@ -333,7 +334,12 @@ export const PhysicalCountView: React.FC<PhysicalCountViewProps> = ({ products, 
               return (
                 <div key={it.productoId} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-slate-900">{it.productoNombre}</p>
+                    <p className="text-sm font-semibold text-slate-900">
+                      {it.productoNombre}
+                      {it.productoMarca && (
+                        <span className="ml-1.5 text-xs font-semibold text-indigo-700">· {it.productoMarca}</span>
+                      )}
+                    </p>
                     <p className="text-xs text-slate-500">
                       {it.productoCodigo || 'Sin código'}
                       {(!selectedCount.modoCiego || selectedCount.estado !== 'en_curso') && (

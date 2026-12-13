@@ -84,6 +84,7 @@ export const BoxFormModal: React.FC<BoxFormModalProps> = ({
           productoId: selectedProd.id,
           productoNombre: selectedProd.nombre,
           productoCodigo: selectedProd.codigo || '',
+          ...(selectedProd.marca ? { productoMarca: selectedProd.marca } : {}),
           cantidadEsperada: qty,
           cantidadRecibida: 0,
         },

@@ -86,7 +86,7 @@ export const SearchEngine = {
         if (searchStringCollapsed.includes(kwLower) || searchStringCollapsedNorm.includes(kwNorm)) return true;
 
         if (kwLower.length > 4 || kwNorm.length > 4) {
-          const words = nombre.split(/\s+/);
+          const words = `${nombre} ${brand}`.split(/\s+/).filter(Boolean);
           return words.some((w) => this.levenshtein(kwNorm, this.normalizeText(w)) <= 1);
         }
         return false;
@@ -95,8 +95,10 @@ export const SearchEngine = {
       if (!containsAll) continue;
 
       // Exact match boosts
+      const brandNorm = this.normalizeText(brand).trim();
       if (sku === term || cb === term || this.normalizeText(sku) === termNorm) score += 5000;
       if (nombre === term || this.normalizeText(nombre) === termNorm) score += 2000;
+      if (brandNorm && brandNorm === termNorm) score += 1200;
 
       keywords.forEach((kw, idx) => {
         const kwLower = kw.toLowerCase();
@@ -109,7 +111,11 @@ export const SearchEngine = {
         if (nombre.startsWith(kwLower) || nombreNorm.startsWith(kwNorm)) score += 300;
         else if (nombre.includes(kwLower) || nombreNorm.includes(kwNorm)) score += 100;
 
-        if (brand.includes(kwLower) || this.normalizeText(brand).includes(kwNorm)) score += 50;
+        if (brandNorm) {
+          if (brandNorm === kwNorm) score += 350;
+          else if (brandNorm.startsWith(kwNorm)) score += 200;
+          else if (brand.includes(kwLower) || brandNorm.includes(kwNorm)) score += 120;
+        }
 
         if (
           (searchStringCollapsed.includes(kwLower) || searchStringCollapsedNorm.includes(kwNorm)) &&

@@ -35,7 +35,7 @@ describe('DuplicateDetector (Vocabulario de Ferretería)', () => {
   it('detecta Caño PVC 110 frente a Caño PVC Ø110 y Mecha de 8 frente a Mecha 8 mm', () => {
     const rCano = findPotentialDuplicates({ nombre: 'Caño PVC 110' }, catalog);
     expect(rCano[0].product.id).toBe('4');
-    expect(rCano[0].level).toBe('exact');
+    expect(rCano[0].level).toBe('possible');
 
     const rMecha = findPotentialDuplicates({ nombre: 'Mecha de 8' }, catalog);
     expect(rMecha.some((m) => m.product.id === '2')).toBe(true);

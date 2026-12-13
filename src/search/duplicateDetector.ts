@@ -191,17 +191,25 @@ export function evaluateDuplicatePair(
   }
 
   // 4. Verificar contradicción explícita de marca
+  // Dos productos con marcas diferentes (ej. CANDELA vs BRIGHT) NO son duplicados
   const candBrand = SearchEngine.normalizeText(candidate.marca).trim();
   const exBrand = SearchEngine.normalizeText(existing.marca).trim();
+  const oneMissingBrand = (Boolean(candBrand) && !exBrand) || (!candBrand && Boolean(exBrand));
+
   if (candBrand && exBrand && candBrand !== exBrand) {
-    bestSim *= 0.65;
+    return null;
   } else if (candBrand && exBrand && candBrand === exBrand) {
     score += 10;
     reasons.push(`Misma marca (${existing.marca})`);
+  } else if (oneMissingBrand) {
+    reasons.push('Uno de los productos no tiene marca registrada');
   }
 
   if (exactNormMatch) {
     reasons.unshift('Nombre equivalente (misma descripción normalizada)');
+    if (oneMissingBrand) {
+      return { product: existing, level: 'possible', score: 78, reasons };
+    }
     return { product: existing, level: 'exact', score: 98, reasons };
   }
 

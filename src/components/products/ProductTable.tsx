@@ -1,6 +1,7 @@
 import React from 'react';
 import { Producto } from '@/types/product';
 import { SearchEngine } from '@/search/searchEngine';
+import { formatBrandLabel } from '@/utils/brand';
 import { Badge } from '@/components/common/Badge';
 import { SlidersHorizontal, Edit3, Archive, RotateCcw, History, ExternalLink, ArrowUpDown } from 'lucide-react';
 
@@ -91,8 +92,12 @@ export const ProductTable: React.FC<ProductTableProps> = ({
                         {SearchEngine.highlightReact(p.nombre, searchQuery)}
                         <ExternalLink className="w-3 h-3 opacity-0 group-hover:opacity-100 text-indigo-500 transition-opacity" />
                       </span>
-                      {p.marca && (
-                        <span className="text-xs text-slate-500 font-medium">Marca: {p.marca}</span>
+                      {p.marca && p.marca.trim() ? (
+                        <span className="text-xs text-indigo-700/90 font-semibold mt-0.5">
+                          {SearchEngine.highlightReact(formatBrandLabel(p.marca), searchQuery)}
+                        </span>
+                      ) : (
+                        <span className="text-[11px] text-slate-400 mt-0.5">Sin marca</span>
                       )}
                     </div>
                   </td>
