@@ -35,6 +35,7 @@ export function mapDocToProducto(id: string, data: Record<string, any>): Product
     cantidad: typeof data.cantidad === 'number' ? data.cantidad : Number(data.cantidad) || 0,
     stockMinimo: typeof data.stockMinimo === 'number' ? data.stockMinimo : Number(data.stockMinimo) || 5,
     ubicacion: data.ubicacion ? String(data.ubicacion).trim() : undefined,
+    sector: data.sector ? String(data.sector).trim() : undefined,
     marca: data.marca ? String(data.marca).trim() : undefined,
     proveedor: data.proveedor ? String(data.proveedor).trim() : undefined,
     notas: data.notas ? String(data.notas).trim() : undefined,
