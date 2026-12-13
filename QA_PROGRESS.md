@@ -190,3 +190,12 @@ Branch: main at f98f3af
 - Vitest 82/82, typecheck, diff check y build aprobados con la UX. Build mantiene chunk Firebase 561.57 kB y muestra un aviso de import dinámico/static de client.ts ya usado por múltiples módulos.
 - C3 fue retirada con SQL transaccional de una sola caja, protegido por id, código, estado, cuatro artículos sin recepciones, fecha del respaldo, sin traslado y sin movimientos. No se tocaron filas de productos o movimientos. C1 sigue cancelada, stock 40.
 - Commit y verificación del nuevo deploy pendientes.
+
+### Publicación de limpieza y UX · 13 de diciembre de 2026
+
+- Comparación de respaldos identificó artefactos de prueba posteriores. Se eliminaron dos movimientos y caja C-000002 después de restaurar la referencia previa del producto. Se eliminó también el borrador cancelado C-000003, sin recepciones ni movimientos. No se alteraron productos, stock, retiros, traslados, conteos o movimientos al borrar C3.
+- Estado actual y respaldo posterior 18:05:57-241Z. 551 productos, 1.338 movimientos, una caja (C-000001 cancelada), 5.298 unidades. Hashes 11/11 verificados.
+- UX publicada. «Preparar» sale del panel lateral de escritorio. En Inicio se llama «Ingreso rápido» con contexto que aclara que se usa cuando llegó la mercadería y no pertenece a caja. Tutorial, ayuda y modo práctica usan el mismo nombre. Se conserva el acceso rápido «Preparar» de la barra inferior móvil.
+- Tras conservar el título de artículo que utiliza el test existente, Vitest 82/82 y typecheck pasan. Build pasa. Avisos de compilación sobre import mixto del cliente y chunk Firebase permanecen.
+- Commit 74b70802e96985f5f9ae95f6f3ac0cfa01974bc4 en main. Netlify API deploy 6b1edf4c6bc572710b67c554, commit coincidente, ready. HTML y JS 200. El bundle incluye «Ingreso rápido» y no incluye «Ingreso directo». SW servido reporta v28.
+
