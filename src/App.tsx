@@ -310,10 +310,9 @@ export const App: React.FC = () => {
     }
   };
 
-  const pendingBoxesCount = useMemo(
-    () => boxes.filter((b) => b.estado !== 'recibida_completa' && b.estado !== 'cancelada').length,
-    [boxes]
-  );
+  const pendingBoxesCount = boxes.filter(
+    (b) => b.estado !== 'recibida_completa' && b.estado !== 'cancelada'
+  ).length;
 
   const triggerAutoGuide = (tutorialId: string) => {
     if (hasSeenAutoGuide(tutorialId)) return;
