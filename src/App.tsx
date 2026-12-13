@@ -144,6 +144,7 @@ export const App: React.FC = () => {
 
   const [activeSection, setActiveSection] = useState<NavSection>('inicio');
   const [qrBoxCode, setQrBoxCode] = useState<string | null>(null);
+  const [logisticsQuickAction, setLogisticsQuickAction] = useState<{ type: 'prepare' | 'withdraw'; nonce: number } | null>(null);
   const [activeTutorial, setActiveTutorial] = useState<InteractiveTutorial | null>(null);
   const [practiceOpen, setPracticeOpen] = useState(false);
   const [completedTutorials, setCompletedTutorials] = useState<string[]>(() => getCompletedTutorials());
@@ -325,16 +326,19 @@ export const App: React.FC = () => {
 
   const handleQuickPrepare = () => {
     setActiveSection('logistica');
+    setLogisticsQuickAction({ type: 'prepare', nonce: Date.now() });
     triggerAutoGuide('preparar-caja');
   };
 
   const handleQuickReceive = () => {
     setActiveSection('logistica');
+    setLogisticsQuickAction(null);
     triggerAutoGuide('recibir-mercaderia');
   };
 
   const handleQuickWithdraw = () => {
     setActiveSection('logistica');
+    setLogisticsQuickAction({ type: 'withdraw', nonce: Date.now() });
     triggerAutoGuide('retirar-varios-productos');
   };
 
@@ -455,6 +459,7 @@ export const App: React.FC = () => {
                   withdrawals={withdrawals}
                   initialBoxCode={qrBoxCode}
                   onClearInitialBoxCode={() => setQrBoxCode(null)}
+                  quickAction={logisticsQuickAction}
                   onCreateBox={createBox}
                   onUpdateBox={updateBoxItems}
                   onTransitionBox={transitionBoxStatus}

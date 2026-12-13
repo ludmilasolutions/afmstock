@@ -139,11 +139,17 @@ export const MultiWithdrawalModal: React.FC<MultiWithdrawalModalProps> = ({
                     type="button"
                     onClick={() => {
                       setSelectedProd(p);
-                      setSearch(`${p.codigo ? p.codigo + ' - ' : ''}${p.nombre}`);
+                      setSearch(`${p.nombre}${p.marca ? ` (${p.marca})` : ''}${p.codigo ? ` · ${p.codigo}` : ''}`);
                     }}
-                    className="w-full text-left p-2.5 hover:bg-indigo-50/50 text-xs flex justify-between cursor-pointer"
+                    className="w-full text-left p-2.5 hover:bg-indigo-50/50 text-xs flex justify-between items-center gap-2 cursor-pointer"
                   >
-                    <span className="font-semibold text-slate-900 truncate pr-2">{p.nombre}</span>
+                    <div className="min-w-0">
+                      <p className="font-semibold text-slate-900 truncate">{p.nombre}</p>
+                      <p className="text-[11px] text-indigo-700 font-semibold">
+                        {p.marca && p.marca.trim() ? p.marca : <span className="text-slate-400 font-normal">Sin marca</span>}
+                        {p.codigo && <span className="text-slate-400 font-mono font-normal ml-1.5">· {p.codigo}</span>}
+                      </p>
+                    </div>
                     <span className="font-mono font-bold text-slate-600 flex-shrink-0">Stock: {p.cantidad ?? 0}</span>
                   </button>
                 ))}

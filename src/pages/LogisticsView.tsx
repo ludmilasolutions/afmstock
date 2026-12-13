@@ -29,6 +29,7 @@ interface LogisticsViewProps {
   withdrawals: RetiroMultiple[];
   initialBoxCode?: string | null;
   onClearInitialBoxCode?: () => void;
+  quickAction?: { type: 'prepare' | 'withdraw'; nonce: number } | null;
   onCreateBox: (params: { items: Omit<BoxItem, 'cantidadRecibida'>[]; observaciones?: string; asDraft?: boolean }) => Promise<{ id: string; codigo: string }>;
   onUpdateBox: (params: { boxId: string; items: BoxItem[]; observaciones?: string; motivo?: string }) => Promise<void>;
   onTransitionBox: (boxId: string, status: 'preparada' | 'en_traslado' | 'cancelada', motivo?: string) => Promise<void>;
@@ -51,6 +52,7 @@ export const LogisticsView: React.FC<LogisticsViewProps> = ({
   withdrawals,
   initialBoxCode,
   onClearInitialBoxCode,
+  quickAction,
   onCreateBox,
   onUpdateBox,
   onTransitionBox,
@@ -69,6 +71,17 @@ export const LogisticsView: React.FC<LogisticsViewProps> = ({
   const [boxToReceive, setBoxToReceive] = useState<CajaLogistica | null>(null);
   const [boxToPrint, setBoxToPrint] = useState<CajaLogistica | null>(null);
   const [withdrawModalOpen, setWithdrawModalOpen] = useState(false);
+
+  // Abrir directamente Preparar Caja o Retiro Múltiple cuando se solicita desde Sidebar / Inicio
+  useEffect(() => {
+    if (!quickAction) return;
+    if (quickAction.type === 'prepare') {
+      setBoxToEdit(null);
+      setBoxModalOpen(true);
+    } else if (quickAction.type === 'withdraw') {
+      setWithdrawModalOpen(true);
+    }
+  }, [quickAction]);
 
   // Escáner QR con cámara nativa (BarcodeDetector)
   const [scannerOpen, setScannerOpen] = useState(false);
