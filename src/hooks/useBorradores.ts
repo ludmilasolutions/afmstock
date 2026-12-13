@@ -29,7 +29,8 @@ export function useBorradores() {
         .from('borradores')
         .select('*')
         .order('created_at', { ascending: false })
-        .then(({ data }) => {
+        .then(({ data, error: err }) => {
+          if (err) setError(new Error(err.message));
           setDrafts((data || []).map((r: any) => ({ id: r.id, texto: r.texto, procesado: r.procesado, fecha: r.created_at })));
           setLoading(false);
         });

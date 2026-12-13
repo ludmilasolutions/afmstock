@@ -32,10 +32,16 @@ export function useProductos() {
 
     setLoading(true);
     if (DATA_BACKEND === 'supabase') {
-      const unsubscribe = subscribeSupabaseProducts((items) => {
-        setProducts(items);
-        setLoading(false);
-      });
+      const unsubscribe = subscribeSupabaseProducts(
+        (items) => {
+          setProducts(items);
+          setLoading(false);
+        },
+        (err) => {
+          setError(err);
+          setLoading(false);
+        }
+      );
       return () => unsubscribe();
     }
 

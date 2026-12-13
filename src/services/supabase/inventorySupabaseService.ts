@@ -50,9 +50,17 @@ export async function fetchSupabaseProducts(): Promise<Producto[]> {
   return (data || []).map(mapRowToProducto);
 }
 
-export function subscribeSupabaseProducts(onChange: (products: Producto[]) => void) {
+export function subscribeSupabaseProducts(
+  onChange: (products: Producto[]) => void,
+  onError?: (err: Error) => void
+) {
   const supabase = getSupabaseClient();
-  fetchSupabaseProducts().then(onChange).catch(console.error);
+  fetchSupabaseProducts()
+    .then(onChange)
+    .catch((err) => {
+      console.error('Error cargando productos desde Supabase:', err);
+      onError?.(err instanceof Error ? err : new Error(String(err)));
+    });
 
   const channel = supabase
     .channel('afm-productos-rt')

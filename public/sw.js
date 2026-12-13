@@ -1,5 +1,5 @@
 // AFM STOCK - Safe Shell Service Worker v7 (Mega Misión 03)
-const CACHE_NAME = 'afmstock-shell-v22';
+const CACHE_NAME = 'afmstock-shell-v23';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
@@ -34,8 +34,9 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(event.request.url);
 
-  // EXCLUSIÓN ESTRICTA: jamás interceptar llamadas a Firebase Auth, Firestore o APIs externas
+  // EXCLUSIÓN ESTRICTA: jamás interceptar llamadas a Supabase, Firebase o APIs externas
   if (
+    url.hostname.includes('supabase.co') ||
     url.hostname.includes('firebase') ||
     url.hostname.includes('googleapis.com') ||
     url.hostname.includes('gstatic.com') ||

@@ -400,7 +400,7 @@ export const App: React.FC = () => {
         <main className="flex-1 p-4 md:p-8 max-w-7xl w-full mx-auto">
           {isLoadingData ? (
             <div className="py-24 flex items-center justify-center">
-              <Spinner text="Sincronizando inventario con Firebase..." />
+              <Spinner text="Cargando inventario..." />
             </div>
           ) : (
             <Suspense

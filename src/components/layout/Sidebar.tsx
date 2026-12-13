@@ -182,9 +182,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Footer del sidebar */}
       <div className="pt-3 mt-2 border-t border-slate-900 flex items-center justify-between px-2 text-[11px] text-slate-400">
-        <span className="font-semibold text-slate-400">AFM STOCK v3.0</span>
-        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-950 text-indigo-300 border border-indigo-800/60">
-          SPARK
+        <span className="font-semibold text-slate-400">AFM STOCK v4.0.0</span>
+        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-800/60">
+          SUPABASE
         </span>
       </div>
     </aside>
