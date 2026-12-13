@@ -96,6 +96,20 @@ describe('ProductsView Component', () => {
     expect(screen.getAllByText(/Cinta Aisladora/i).length).toBeGreaterThan(0);
   });
 
+  it('al entrar desde stock bajo en Inicio conserva el filtro con existencias', () => {
+    render(
+      <ProductsView products={mockProducts} initialStockFilter="availableLow"
+        onAddProduct={vi.fn()} onEditProduct={vi.fn()} onAdjustProduct={vi.fn()}
+        onDeleteProduct={vi.fn()} onViewHistory={vi.fn()} onViewDetail={vi.fn()} />
+    );
+    expect(screen.getByText('Mostrando 1 producto')).toBeInTheDocument();
+    expect(screen.queryByText(/Cinta Aisladora/i)).not.toBeInTheDocument();
+    const includeEmpty = screen.getByRole('checkbox', { name: /Incluir productos sin stock/i });
+    expect(includeEmpty).not.toBeChecked();
+    fireEvent.click(includeEmpty);
+    expect(screen.getByText('Mostrando 2 productos')).toBeInTheDocument();
+  });
+
   it('muestra estado vacío cuando no hay coincidencias', () => {
     render(
       <ProductsView

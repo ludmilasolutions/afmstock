@@ -154,23 +154,22 @@ export const PhysicalCountView: React.FC<PhysicalCountViewProps> = ({ products, 
   }, [localItems, searchItem]);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-4 sm:space-y-5 [overflow-wrap:anywhere]">
+      <div className="afm-module-head">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-            <ClipboardCheck className="w-6 h-6 text-indigo-600" />
-            Conteo Físico y Conciliación
+          <h1>
+            <ClipboardCheck aria-hidden="true" />
+            Conteo físico y conciliación
           </h1>
-          <p className="text-sm text-slate-600 mt-1">
-            Contá el depósito sin alterar existencias y conciliá diferencias de forma auditable y transaccional.
-          </p>
+          <p>Contar y guardar el avance no modifica el stock. Al conciliar se ajusta la cantidad del producto.</p>
         </div>
         <button
           onClick={() => {
             setCreating((v) => !v);
             setSelectedCountId(null);
           }}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700"
+          aria-expanded={creating}
+          className="inline-flex min-h-11 items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700"
         >
           <Plus className="w-4 h-4" />
           Nuevo conteo físico
@@ -178,12 +177,13 @@ export const PhysicalCountView: React.FC<PhysicalCountViewProps> = ({ products, 
       </div>
 
       {creating && (
-        <div className="bg-white rounded-2xl border border-indigo-200 p-5 space-y-4 shadow-sm">
-          <h2 className="text-base font-bold text-slate-900">Configurar nueva sesión de conteo</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="afm-panel space-y-4">
+          <h2 className="afm-section-title">Configurar la sesión de conteo</h2>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Alcance</label>
+              <label htmlFor="count-scope" className="block text-sm font-semibold text-slate-700 mb-1">Alcance</label>
               <select
+                id="count-scope"
                 value={alcance}
                 onChange={(e) => {
                   const next = e.target.value as CountScope;
@@ -191,7 +191,7 @@ export const PhysicalCountView: React.FC<PhysicalCountViewProps> = ({ products, 
                   if (next === 'sector') setFiltroValor('sector_1');
                   if (next === 'categoria') setFiltroValor(categories[0] || '');
                 }}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                className="w-full min-h-11 px-3 py-2 rounded-xl border border-slate-300 text-base lg:text-sm"
               >
                 <option value="sector">Por sector</option>
                 <option value="categoria">Por categoría</option>
@@ -201,11 +201,12 @@ export const PhysicalCountView: React.FC<PhysicalCountViewProps> = ({ products, 
 
             {alcance === 'sector' && (
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Sector</label>
+                <label htmlFor="count-sector" className="block text-sm font-semibold text-slate-700 mb-1">Sector</label>
                 <select
+                  id="count-sector"
                   value={filtroValor}
                   onChange={(e) => setFiltroValor(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                  className="w-full min-h-11 px-3 py-2 rounded-xl border border-slate-300 text-base lg:text-sm"
                 >
                   {config.sectores.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -218,11 +219,12 @@ export const PhysicalCountView: React.FC<PhysicalCountViewProps> = ({ products, 
 
             {alcance === 'categoria' && (
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Categoría</label>
+                <label htmlFor="count-category" className="block text-sm font-semibold text-slate-700 mb-1">Categoría</label>
                 <select
+                  id="count-category"
                   value={filtroValor}
                   onChange={(e) => setFiltroValor(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                  className="w-full min-h-11 px-3 py-2 rounded-xl border border-slate-300 text-base lg:text-sm"
                 >
                   {categories.map((cat) => (
                     <option key={cat} value={cat}>
@@ -234,37 +236,40 @@ export const PhysicalCountView: React.FC<PhysicalCountViewProps> = ({ products, 
             )}
 
             <div className="flex items-end">
-              <label className="inline-flex items-center gap-2 cursor-pointer p-2 rounded-xl border border-slate-200 w-full">
+              <label className="inline-flex min-h-11 items-center gap-2 cursor-pointer p-2.5 rounded-xl border border-indigo-200 bg-indigo-50 w-full">
                 <input
                   type="checkbox"
                   checked={modoCiego}
                   onChange={(e) => setModoCiego(e.target.checked)}
-                  className="rounded text-indigo-600"
+                  className="w-5 h-5 shrink-0 accent-indigo-600"
                 />
                 <span className="text-sm font-medium text-slate-700 flex items-center gap-1.5">
-                  {modoCiego ? <EyeOff className="w-4 h-4 text-indigo-600" /> : <Eye className="w-4 h-4" />}
+                  {modoCiego ? <EyeOff className="w-4 h-4 shrink-0 text-indigo-600" /> : <Eye className="w-4 h-4 shrink-0" />}
                   Conteo ciego (ocultar stock teórico)
                 </span>
               </label>
             </div>
           </div>
 
-          <input
-            type="text"
-            value={observaciones}
-            onChange={(e) => setObservaciones(e.target.value)}
-            placeholder="Observaciones opcionales (ej. Control mensual pasillo central)"
-            className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-          />
+          <label className="block text-sm font-semibold text-slate-700">
+            Observaciones (opcional)
+            <input
+              type="text"
+              value={observaciones}
+              onChange={(e) => setObservaciones(e.target.value)}
+              placeholder="Ej. Control mensual"
+              className="afm-input w-full min-h-11 mt-1 px-3 rounded-xl border border-slate-300 text-base font-normal"
+            />
+          </label>
 
-          <div className="flex justify-end gap-2">
-            <button onClick={() => setCreating(false)} className="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-xl">
+          <div className="flex flex-wrap justify-end gap-2">
+            <button onClick={() => setCreating(false)} className="min-h-11 px-3 py-2 text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl">
               Cancelar
             </button>
             <button
               onClick={handleCreateSession}
               disabled={saving}
-              className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 disabled:opacity-50"
+              className="min-h-11 px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 disabled:opacity-50"
             >
               {saving ? 'Creando...' : 'Iniciar conteo'}
             </button>
@@ -273,12 +278,12 @@ export const PhysicalCountView: React.FC<PhysicalCountViewProps> = ({ products, 
       )}
 
       {selectedCount ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+        <div className="afm-panel space-y-4">
+          <div className="flex flex-col lg:flex-row lg:flex-wrap lg:items-center justify-between gap-3 border-b border-slate-100 pb-4">
             <div>
               <button
                 onClick={() => setSelectedCountId(null)}
-                className="text-xs font-semibold text-indigo-600 hover:underline mb-1"
+                className="min-h-11 text-sm font-semibold text-indigo-700 hover:underline"
               >
                 ← Volver a sesiones
               </button>
@@ -289,11 +294,11 @@ export const PhysicalCountView: React.FC<PhysicalCountViewProps> = ({ products, 
             </div>
 
             {selectedCount.estado === 'en_curso' && (
-              <div className="flex items-center gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <button
                   onClick={() => handleSaveProgress('en_curso')}
                   disabled={saving}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  className="inline-flex min-h-11 items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-indigo-200 text-sm font-semibold text-indigo-800 hover:bg-indigo-50 disabled:opacity-50"
                 >
                   <Save className="w-4 h-4" />
                   Guardar avance
@@ -301,7 +306,7 @@ export const PhysicalCountView: React.FC<PhysicalCountViewProps> = ({ products, 
                 <button
                   onClick={() => handleSaveProgress('finalizado')}
                   disabled={saving}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700"
+                  className="inline-flex min-h-11 items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 text-white text-sm font-semibold hover:bg-emerald-800 disabled:opacity-50"
                 >
                   <CheckCircle2 className="w-4 h-4" />
                   Finalizar y revisar
@@ -310,18 +315,19 @@ export const PhysicalCountView: React.FC<PhysicalCountViewProps> = ({ products, 
             )}
           </div>
 
-          <div className="relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <div className="afm-search-wrap">
+            <Search aria-hidden="true" className="w-5 h-5" />
             <input
-              type="text"
+              type="search"
+              aria-label="Buscar producto por nombre o código en esta sesión"
               value={searchItem}
               onChange={(e) => setSearchItem(e.target.value)}
-              placeholder="Buscar producto en esta sesión..."
-              className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm"
+              placeholder="Buscar producto"
             />
           </div>
 
-          <div className="divide-y divide-slate-100 max-h-[540px] overflow-y-auto">
+          <div className="divide-y divide-slate-200 max-h-[min(65dvh,540px)] overflow-y-auto">
+            {!filteredItems.length && <p role="status" className="text-center py-6 text-sm text-slate-600">No hay productos para mostrar.</p>}
             {filteredItems.map((it) => {
               const liveProduct = products.find((p) => p.id === it.productoId);
               const stockActual = liveProduct?.cantidad ?? it.stockTeoricoInicio;
@@ -332,7 +338,7 @@ export const PhysicalCountView: React.FC<PhysicalCountViewProps> = ({ products, 
                   : 0;
 
               return (
-                <div key={it.productoId} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div key={it.productoId} className="py-3 px-1 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-slate-900">
                       {it.productoNombre}
@@ -347,17 +353,18 @@ export const PhysicalCountView: React.FC<PhysicalCountViewProps> = ({ products, 
                       )}
                     </p>
                     {concurrentMovs > 0 && !it.conciliado && (
-                      <p className="text-xs text-amber-700 flex items-center gap-1 mt-1">
-                        <AlertTriangle className="w-3.5 h-3.5" />
-                        Hubo {concurrentMovs} movimiento(s) durante el conteo. Verificá antes de conciliar.
+                      <p className="text-sm text-amber-900 bg-amber-50 rounded-xl p-2 flex items-start gap-1.5 mt-2">
+                        <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                        Hubo {concurrentMovs} {concurrentMovs === 1 ? 'movimiento' : 'movimientos'} durante el conteo. Verificá antes de conciliar.
                       </p>
                     )}
                   </div>
 
                   {selectedCount.estado === 'en_curso' ? (
-                    <div className="flex items-center gap-2 shrink-0">
-                      <label className="text-xs text-slate-500">Físico:</label>
+                    <label className="flex items-center justify-between gap-2 shrink-0 text-sm font-semibold text-slate-700">
+                      Cantidad física
                       <input
+                        aria-label={`Cantidad física de ${it.productoNombre} ${it.productoCodigo || ''}`}
                         type="number"
                         inputMode="numeric"
                         min={0}
@@ -370,11 +377,11 @@ export const PhysicalCountView: React.FC<PhysicalCountViewProps> = ({ products, 
                           );
                         }}
                         placeholder="—"
-                        className="w-24 px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-center"
+                        className="w-24 min-h-11 px-2 py-2 rounded-xl border border-indigo-300 text-base font-semibold text-center tabular-nums"
                       />
-                    </div>
+                    </label>
                   ) : (
-                    <div className="flex items-center gap-3 shrink-0">
+                    <div className="flex flex-wrap items-center gap-2 lg:justify-end">
                       <span className="text-sm font-semibold text-slate-700">
                         Contado: {it.cantidadFisica === null ? 'Sin contar' : it.cantidadFisica}
                       </span>
@@ -397,7 +404,8 @@ export const PhysicalCountView: React.FC<PhysicalCountViewProps> = ({ products, 
                         <button
                           onClick={() => handleReconcile(it)}
                           disabled={reconcilingId === it.productoId}
-                          className="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 disabled:opacity-50"
+                          aria-label={`Conciliar ${it.productoNombre} ${it.productoCodigo || ''}`}
+                          className="min-h-11 px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 disabled:opacity-50"
                         >
                           {reconcilingId === it.productoId ? 'Aplicando...' : 'Conciliar'}
                         </button>
@@ -410,30 +418,40 @@ export const PhysicalCountView: React.FC<PhysicalCountViewProps> = ({ products, 
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {counts.map((c) => {
             const counted = c.items.filter((i) => i.cantidadFisica !== null).length;
             return (
               <button
                 key={c.id}
                 onClick={() => openCount(c)}
-                className="text-left bg-white rounded-2xl border border-slate-200 p-4 hover:border-indigo-400 transition-all shadow-sm"
+                className="afm-panel text-left hover:border-indigo-400 transition-colors"
               >
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-bold text-slate-900">{c.codigo}</span>
-                  <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 capitalize">
+                  <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-800 capitalize">
                     {c.estado.replace('_', ' ')}
                   </span>
                 </div>
-                <p className="text-sm text-slate-600 mt-1">
-                  Alcance: {c.alcance} ({c.filtroValor || 'General'}) · {counted}/{c.items.length} contados
-                </p>
-                {c.observaciones && <p className="text-xs text-slate-500 mt-1 truncate">{c.observaciones}</p>}
+                <span className="block text-sm text-slate-600 mt-2">
+                  {c.alcance === 'sector'
+                    ? config.sectores.find((s) => s.id === c.filtroValor)?.nombre || c.filtroValor || 'Sector'
+                    : c.filtroValor || 'General'}
+                  {c.modoCiego && ' · Conteo ciego'}
+                </span>
+                {c.observaciones && <span className="block text-sm text-slate-600 mt-1">{c.observaciones}</span>}
+                <span className="block mt-3 text-sm text-indigo-800 font-semibold tabular-nums">
+                  {counted} de {c.items.length} productos contados
+                </span>
+                <span aria-hidden="true" className="block mt-2 h-2 rounded-full bg-indigo-50">
+                  <span className="block h-full rounded-full bg-indigo-600" style={{ width: `${100 * counted / (c.items.length || 1)}%` }} />
+                </span>
               </button>
             );
           })}
           {counts.length === 0 && (
-            <div className="col-span-full bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500">
+            <div className="afm-panel col-span-full text-center text-sm text-slate-600">
+              <ClipboardCheck className="w-8 h-8 mx-auto mb-2 text-indigo-600" />
               Todavía no creaste ninguna sesión de conteo físico.
             </div>
           )}

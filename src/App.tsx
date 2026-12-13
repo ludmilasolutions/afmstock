@@ -32,7 +32,7 @@ import {
   markTutorialCompleted,
   type InteractiveTutorial,
 } from '@/data/tutorialsData';
-import { Plus, WifiOff } from 'lucide-react';
+import { WifiOff } from 'lucide-react';
 
 // Code splitting por módulo (Fase D — Optimización de bundle)
 const OperationsHomeView = lazy(() =>
@@ -178,6 +178,7 @@ export const App: React.FC = () => {
   const [productForHistory, setProductForHistory] = useState<Producto | null>(null);
 
   const [movementModalOpen, setMovementModalOpen] = useState(false);
+  const [physicalEntryConfirmed, setPhysicalEntryConfirmed] = useState(false);
   const [movementDefaultType, setMovementDefaultType] = useState<'entrada' | 'salida'>('entrada');
   const [movementPreselectedProduct, setMovementPreselectedProduct] = useState<Producto | null>(null);
 
@@ -189,7 +190,12 @@ export const App: React.FC = () => {
   const [movementToRevert, setMovementToRevert] = useState<Movimiento | null>(null);
 
   // Filtro de bajo stock activado desde Dashboard
-  const [filterStockLevel, setFilterStockLevel] = useState<'all' | 'low' | 'critical'>('all');
+  const [filterStockLevel, setFilterStockLevel] = useState<'all' | 'availableLow' | 'critical'>('all');
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    if (activeSection !== 'logistica') setLogisticsQuickAction(null);
+  }, [activeSection]);
 
   // Estado de conectividad
   const [isOnline, setIsOnline] = useState<boolean>(
@@ -213,7 +219,7 @@ export const App: React.FC = () => {
   if (authLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-950 text-white">
-        <Spinner size="lg" text="Iniciando AFM STOCK 2.0..." />
+        <Spinner size="lg" text="Iniciando AFM STOCK…" />
       </div>
     );
   }
@@ -249,7 +255,8 @@ export const App: React.FC = () => {
     setHistoryModalOpen(true);
   };
 
-  const handleOpenNewMovement = (type: 'entrada' | 'salida' = 'entrada', prod: Producto | null = null) => {
+  const handleOpenNewMovement = (type: 'entrada' | 'salida' = 'entrada', prod: Producto | null = null, confirmed = false) => {
+    setPhysicalEntryConfirmed(confirmed);
     setMovementDefaultType(type);
     setMovementPreselectedProduct(prod);
     setMovementModalOpen(true);
@@ -295,7 +302,7 @@ export const App: React.FC = () => {
   };
 
   const pendingBoxesCount = boxes.filter(
-    (b) => b.estado !== 'recibida_completa' && b.estado !== 'cancelada'
+    (b) => b.estado === 'en_traslado' || b.estado === 'recibida_parcial'
   ).length;
 
   const triggerAutoGuide = (tutorialId: string) => {
@@ -326,7 +333,7 @@ export const App: React.FC = () => {
   };
 
   const handleQuickStockEntry = () => {
-    handleOpenNewMovement('entrada');
+    handleOpenNewMovement('entrada', null, true);
     triggerAutoGuide('ingreso-rapido');
   };
 
@@ -349,7 +356,7 @@ export const App: React.FC = () => {
   const isLoadingData = prodLoading || movLoading || draftLoading;
 
   return (
-    <div className="min-h-screen bg-[#F5F6FC] flex flex-col md:flex-row antialiased selection:bg-indigo-600 selection:text-white">
+    <div className="min-h-screen bg-[#f3f4fb] flex flex-col md:flex-row antialiased selection:bg-indigo-600 selection:text-white">
       {/* Sidebar Desktop */}
       <Sidebar
         activeSection={activeSection}
@@ -357,6 +364,9 @@ export const App: React.FC = () => {
           setActiveSection(s);
           if (s === 'productos') setFilterStockLevel('all');
         }}
+        onQuickPrepare={handleQuickPrepare}
+        onOpenPractice={() => setPracticeOpen(true)}
+        activeQuickAction={activeSection === 'logistica' ? logisticsQuickAction?.type ?? 'receive' : null}
         onQuickReceive={handleQuickReceive}
         onQuickWithdraw={handleQuickWithdraw}
         pendingBoxesCount={pendingBoxesCount}
@@ -366,7 +376,7 @@ export const App: React.FC = () => {
       />
 
       {/* Main Container */}
-      <div className="flex-1 flex flex-col min-w-0 pb-20 md:pb-8">
+      <div className="afm-app-content flex-1 flex flex-col min-w-0 pb-20 md:pb-8">
         <Header title={sectionTitles[activeSection]} onOpenHelp={() => setActiveSection('ayuda')} />
 
         {!isOnline && (
@@ -376,7 +386,7 @@ export const App: React.FC = () => {
           </div>
         )}
 
-        <main className="flex-1 p-4 md:p-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 p-4 md:p-8 max-w-7xl w-full mx-auto" data-section={activeSection}>
           {isLoadingData ? (
             <div className="py-24 flex items-center justify-center">
               <Spinner text="Cargando inventario..." />
@@ -393,9 +403,14 @@ export const App: React.FC = () => {
                 <OperationsHomeView
                   products={products}
                   boxes={boxes}
+                  transfers={transfers}
                   alerts={activeAlerts}
                   config={depositoConfig}
                   onNavigate={navigateFriendly}
+                  onNavigateStockFilter={(filter) => {
+                    setFilterStockLevel(filter === 'low' ? 'availableLow' : filter);
+                    setActiveSection('productos');
+                  }}
                   onQuickPrepare={handleQuickPrepare}
                   onQuickReceive={handleQuickReceive}
                   onQuickWithdraw={handleQuickWithdraw}
@@ -411,6 +426,7 @@ export const App: React.FC = () => {
                   onNavigate={(s) => {
                     setActiveSection(s);
                     if (s === 'productos') setFilterStockLevel('all');
+                    if (s === 'logistica') setLogisticsQuickAction(null);
                   }}
                   onOpenPractice={() => setPracticeOpen(true)}
                   lowStockCount={lowStockCount}
@@ -549,22 +565,6 @@ export const App: React.FC = () => {
         </main>
       </div>
 
-      {/* Botón Flotante Móvil (FAB) con aria-label para accesibilidad (H-A11Y-04) */}
-      <button
-        onClick={() => {
-          if (activeSection === 'productos') {
-            handleOpenNewProduct();
-          } else {
-            handleOpenNewMovement('entrada');
-          }
-        }}
-        className="md:hidden fixed bottom-20 right-4 z-40 w-14 h-14 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-xl shadow-indigo-600/40 active:scale-95 transition-all"
-        title={activeSection === 'productos' ? 'Nuevo Producto' : 'Registrar Entrada'}
-        aria-label={activeSection === 'productos' ? 'Crear nuevo producto' : 'Registrar nueva entrada de stock'}
-      >
-        <Plus className="w-6 h-6" />
-      </button>
-
       {/* Navegación inferior móvil */}
       <MobileNav
         activeSection={activeSection}
@@ -616,6 +616,11 @@ export const App: React.FC = () => {
 
       <MovementFormModal
         isOpen={movementModalOpen}
+        physicalEntryConfirmed={physicalEntryConfirmed}
+        onPrepareBox={() => {
+          setMovementModalOpen(false);
+          handleQuickPrepare();
+        }}
         onClose={() => setMovementModalOpen(false)}
         products={activeProducts}
         defaultType={movementDefaultType}

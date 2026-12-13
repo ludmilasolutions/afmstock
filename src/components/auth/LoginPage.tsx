@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { version } from '../../../package.json';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { Button } from '@/components/common/Button';
@@ -83,14 +84,14 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-radial from-slate-900 via-slate-950 to-black flex items-center justify-center p-4">
-      <div className="w-full max-w-sm bg-white rounded-3xl p-8 shadow-2xl border border-slate-100 flex flex-col items-center">
+    <div className="afm-login-screen min-h-screen flex items-center justify-center p-4">
+      <div className="w-full max-w-sm bg-white rounded-3xl p-6 sm:p-8 shadow-2xl border border-slate-100 flex flex-col items-center">
         {/* Logo */}
         <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-indigo-600 to-indigo-500 text-white flex items-center justify-center shadow-lg shadow-indigo-600/30 mb-4">
           <Package className="w-8 h-8" />
         </div>
 
-        <h1 className="text-2xl font-black text-slate-900 tracking-tight">AFM STOCK 2.0</h1>
+        <h1 className="text-2xl font-black text-slate-900 tracking-tight">AFM STOCK <span className="text-sm font-semibold text-indigo-700">v{version}</span></h1>
         <p className="text-xs text-slate-500 font-semibold mb-6 flex items-center gap-1">
           <ShieldCheck className="w-3.5 h-3.5 text-indigo-600" />
           {mode === 'login' ? 'Acceso Restringido al Depósito' : 'Recuperar Contraseña'}
@@ -100,6 +101,7 @@ export const LoginPage: React.FC = () => {
           <Input
             label="Correo Electrónico"
             type="email"
+            autoComplete="username"
             required
             placeholder="usuario@dominio.com"
             value={email}
@@ -111,6 +113,7 @@ export const LoginPage: React.FC = () => {
             <Input
               label="Contraseña"
               type="password"
+              autoComplete="current-password"
               required
               placeholder="••••••••"
               value={password}

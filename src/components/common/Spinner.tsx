@@ -12,7 +12,7 @@ export const Spinner: React.FC<{ size?: 'sm' | 'md' | 'lg'; text?: string }> = (
   };
 
   return (
-    <div className="flex flex-col items-center justify-center gap-2 p-8 text-slate-400">
+    <div role="status" className="flex flex-col items-center justify-center gap-3 p-8 text-indigo-500">
       <Loader2 className={`${sizeClasses[size]} animate-spin text-indigo-600`} />
       {text && <span className="text-xs font-medium">{text}</span>}
     </div>

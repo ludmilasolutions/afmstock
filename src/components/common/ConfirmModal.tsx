@@ -27,7 +27,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   onCancel,
 }) => {
   return (
-    <Modal isOpen={isOpen} onClose={onCancel} title={title} maxWidth="sm">
+    <Modal isOpen={isOpen} onClose={loading ? () => {} : onCancel} title={title} maxWidth="sm">
       <div className="flex flex-col items-center text-center py-2">
         <div className={`w-12 h-12 rounded-2xl flex items-center justify-center mb-3 shadow-xs ${variant === 'danger' ? 'bg-rose-50 text-rose-600 border border-rose-100' : 'bg-amber-50 text-amber-600 border border-amber-100'}`}>
           <AlertTriangle className="w-6 h-6" />
@@ -35,7 +35,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
         <p className="text-sm text-slate-600 mb-6 leading-relaxed">
           {message}
         </p>
-        <div className="flex items-center justify-end gap-3 w-full">
+        <div className="grid grid-cols-1 gap-2 w-full">
           <Button variant="secondary" onClick={onCancel} disabled={loading}>
             {cancelLabel}
           </Button>

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { MapPin, Search, Save, CheckSquare, Square, Settings2 } from 'lucide-react';
+import { MapPin, MapPinOff, Search, Save, CheckSquare, Square, Settings2 } from 'lucide-react';
 import type { Producto } from '../types/product';
 import type { DepositoConfig, SectorId } from '../types/operations';
 import { assignProductSector, bulkAssignSector, saveDepositoConfig } from '../services/sectorsService';
@@ -102,23 +102,22 @@ export const SectorsView: React.FC<SectorsViewProps> = ({ products, config }) =>
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-4 sm:space-y-5 [overflow-wrap:anywhere]">
+      <div className="afm-module-head">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-            <MapPin className="w-6 h-6 text-indigo-600" />
-            Sectores del Depósito
+          <h1>
+            <MapPin aria-hidden="true" />
+            Sectores del depósito
           </h1>
-          <p className="text-sm text-slate-600 mt-1">
-            Organizá el inventario en los 3 sectores físicos del depósito sin alterar existencias.
-          </p>
+          <p>Organizá los productos por ubicación. Asignar un sector no modifica el stock.</p>
         </div>
         <button
           onClick={() => {
             setDraftNames(config.sectores.map((s) => s.nombre));
             setEditingNames((v) => !v);
           }}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50"
+          aria-expanded={editingNames}
+          className="inline-flex min-h-11 items-center justify-center gap-2 px-4 py-2 rounded-xl border border-indigo-200 bg-indigo-50 text-sm font-semibold text-indigo-800 hover:bg-indigo-100"
         >
           <Settings2 className="w-4 h-4" />
           Configurar nombres
@@ -126,13 +125,14 @@ export const SectorsView: React.FC<SectorsViewProps> = ({ products, config }) =>
       </div>
 
       {editingNames && (
-        <div className="bg-white rounded-2xl border border-indigo-200 p-4 space-y-3 shadow-sm">
-          <p className="text-sm font-semibold text-slate-800">Nombres de los 3 sectores físicos</p>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="afm-panel space-y-4">
+          <h2 className="afm-section-title">Nombres de los sectores</h2>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
             {config.sectores.map((s, idx) => (
               <div key={s.id}>
-                <label className="block text-xs font-medium text-slate-500 mb-1">Sector {idx + 1}</label>
+                <label htmlFor={`name-${s.id}`} className="block text-sm font-semibold text-slate-700 mb-1">Sector {idx + 1}</label>
                 <input
+                  id={`name-${s.id}`}
                   type="text"
                   value={draftNames[idx] || ''}
                   onChange={(e) => {
@@ -140,78 +140,88 @@ export const SectorsView: React.FC<SectorsViewProps> = ({ products, config }) =>
                     next[idx] = e.target.value;
                     setDraftNames(next);
                   }}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                  className="afm-input w-full min-h-11 px-3 rounded-xl border border-slate-300 focus:border-indigo-600"
                 />
               </div>
             ))}
           </div>
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             <button
               onClick={() => setEditingNames(false)}
-              className="px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100 rounded-lg"
+              className="min-h-11 px-3 text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl"
             >
               Cancelar
             </button>
             <button
               onClick={handleSaveNames}
               disabled={savingNames}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 disabled:opacity-50"
+              className="inline-flex min-h-11 items-center gap-1.5 px-4 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 disabled:opacity-50"
             >
               <Save className="w-4 h-4" />
-              Guardar
+              {savingNames ? 'Guardando…' : 'Guardar'}
             </button>
           </div>
         </div>
       )}
 
       {/* Tarjetas de resumen por sector */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div role="group" aria-label="Filtrar por sector" className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
         {config.sectores.map((s) => (
           <button
             key={s.id}
             onClick={() => setFilterSector(s.id)}
-            className={`text-left p-4 rounded-2xl border transition-all ${
+            aria-pressed={filterSector === s.id}
+            className={`flex flex-col items-start text-left p-3 sm:p-4 rounded-2xl border shadow-xs transition-colors ${
               filterSector === s.id
-                ? 'border-indigo-500 bg-indigo-50/70 ring-1 ring-indigo-500'
-                : 'border-slate-200 bg-white hover:border-slate-300'
+                ? 'border-indigo-500 bg-indigo-50 ring-1 ring-indigo-500'
+                : 'border-slate-200 bg-white hover:border-indigo-300'
             }`}
           >
-            <p className="text-xs font-medium text-slate-500">{s.nombre}</p>
-            <p className="text-2xl font-bold text-slate-900 mt-1">{countsBySector[s.id] || 0}</p>
-            <p className="text-xs text-slate-500 mt-0.5">productos</p>
+            <span className="flex items-start gap-1.5 text-sm font-semibold text-slate-800 mb-2">
+              <MapPin className="w-4 h-4 mt-0.5 shrink-0 text-indigo-600" /> {s.nombre}
+            </span>
+            <strong className="mt-auto text-2xl tabular-nums text-indigo-800">{countsBySector[s.id] || 0}</strong>
+            <span className="text-xs text-slate-600">{countsBySector[s.id] === 1 ? 'producto' : 'productos'}</span>
           </button>
         ))}
         <button
           onClick={() => setFilterSector('sin_ubicacion')}
-          className={`text-left p-4 rounded-2xl border transition-all ${
+          aria-pressed={filterSector === 'sin_ubicacion'}
+          className={`flex flex-col items-start text-left p-3 sm:p-4 rounded-2xl border shadow-xs transition-colors ${
             filterSector === 'sin_ubicacion'
               ? 'border-amber-500 bg-amber-50/70 ring-1 ring-amber-500'
               : 'border-slate-200 bg-white hover:border-slate-300'
           }`}
         >
-          <p className="text-xs font-medium text-amber-700">Sin ubicación</p>
-          <p className="text-2xl font-bold text-slate-900 mt-1">{countsBySector.sin_ubicacion}</p>
-          <p className="text-xs text-slate-500 mt-0.5">por asignar</p>
+          <span className="flex items-start gap-1.5 text-sm font-semibold text-amber-900 mb-2">
+            <MapPinOff className="w-4 h-4 mt-0.5 shrink-0" /> Sin ubicación
+          </span>
+          <strong className="mt-auto text-2xl tabular-nums text-amber-900">{countsBySector.sin_ubicacion}</strong>
+          <span className="text-xs text-amber-900">por asignar</span>
         </button>
       </div>
 
       {/* Buscador y acción masiva */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+      <div className="afm-panel space-y-3">
+        <h2 className="afm-section-title">
+          {filterSector === 'all' ? 'Todos los productos' : filterSector === 'sin_ubicacion' ? 'Productos sin ubicación' : getSectorName(filterSector)}
+        </h2>
+        <div className="flex flex-col lg:flex-row gap-3">
+          <div className="afm-search-wrap min-w-0 flex-1">
+            <Search aria-hidden="true" className="w-5 h-5" />
             <input
-              type="text"
+              type="search"
+              aria-label="Buscar producto por nombre, código o categoría"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar producto por nombre, código o categoría..."
-              className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+              placeholder="Buscar producto"
             />
           </div>
           <button
             onClick={() => setFilterSector('all')}
-            className={`px-3 py-2 rounded-xl text-sm font-medium border ${
-              filterSector === 'all' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'
+            aria-pressed={filterSector === 'all'}
+            className={`px-3 py-2 min-h-11 rounded-xl text-sm font-semibold border ${
+              filterSector === 'all' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-indigo-800 border-indigo-200 hover:bg-indigo-50'
             }`}
           >
             Ver todos ({activeProducts.length})
@@ -223,11 +233,12 @@ export const SectorsView: React.FC<SectorsViewProps> = ({ products, config }) =>
             <span className="text-sm font-semibold text-indigo-900">
               {selectedIds.length} producto{selectedIds.length === 1 ? '' : 's'} seleccionado{selectedIds.length === 1 ? '' : 's'}
             </span>
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 w-full lg:w-auto flex-col lg:flex-row gap-2">
               <select
+                aria-label="Sector para los productos seleccionados"
                 value={bulkTarget}
                 onChange={(e) => setBulkTarget(e.target.value as SectorId)}
-                className="px-3 py-1.5 rounded-lg border border-indigo-300 bg-white text-sm"
+                className="px-3 min-h-11 min-w-0 lg:max-w-60 rounded-xl border border-indigo-300 bg-white text-base lg:text-sm"
               >
                 {config.sectores.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -238,7 +249,7 @@ export const SectorsView: React.FC<SectorsViewProps> = ({ products, config }) =>
               <button
                 onClick={handleBulkAssign}
                 disabled={savingBulk}
-                className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 disabled:opacity-50"
+                className="px-3 min-h-11 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 disabled:opacity-50"
               >
                 {savingBulk ? 'Asignando...' : 'Asignar selección'}
               </button>
@@ -246,21 +257,22 @@ export const SectorsView: React.FC<SectorsViewProps> = ({ products, config }) =>
           </div>
         )}
 
-        <div className="divide-y divide-slate-100 max-h-[520px] overflow-y-auto">
+        <div className="divide-y divide-slate-100 lg:max-h-[520px] lg:overflow-y-auto">
           {filtered.slice(0, 150).map((p) => {
             const isSelected = selectedIds.includes(p.id);
             return (
-              <div key={p.id} className="py-2.5 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
+              <div key={p.id} className={`py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${isSelected ? 'bg-indigo-50/70' : ''}`}>
+                <div className="flex items-center gap-1 min-w-0">
                   <button
                     onClick={() => toggleSelect(p.id)}
-                    className="text-slate-400 hover:text-indigo-600 shrink-0"
-                    aria-label="Seleccionar producto"
+                    className="grid place-items-center w-11 h-11 rounded-xl text-slate-500 hover:text-indigo-600 shrink-0"
+                    aria-label={`Seleccionar ${p.nombre} ${p.codigo || ''}`}
+                    aria-pressed={isSelected}
                   >
                     {isSelected ? <CheckSquare className="w-5 h-5 text-indigo-600" /> : <Square className="w-5 h-5" />}
                   </button>
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-slate-900 truncate">{p.nombre}</p>
+                    <p className="text-sm font-semibold text-slate-900">{p.nombre}</p>
                     <p className="text-xs text-slate-500">
                       {p.marca ? <span className="font-semibold text-indigo-700">{p.marca}</span> : <span>Sin marca</span>}
                       {' · '}{p.codigo || 'Sin código'} · Stock: <span className="font-semibold text-slate-700">{p.cantidad}</span>
@@ -268,9 +280,10 @@ export const SectorsView: React.FC<SectorsViewProps> = ({ products, config }) =>
                   </div>
                 </div>
                 <select
+                  aria-label={`Sector de ${p.nombre} ${p.codigo || ''}`}
                   value={p.sector || ''}
                   onChange={(e) => handleSingleAssign(p.id, e.target.value)}
-                  className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium text-slate-700 shrink-0"
+                  className="min-w-0 w-full sm:w-44 lg:w-60 min-h-11 px-2.5 rounded-xl border border-slate-200 bg-slate-50 text-base sm:text-sm font-medium text-slate-700 shrink-0"
                 >
                   <option value="">Sin asignar</option>
                   {config.sectores.map((s) => (

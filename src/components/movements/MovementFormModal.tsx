@@ -13,6 +13,8 @@ interface MovementFormModalProps {
   onClose: () => void;
   products: Producto[];
   defaultType?: 'entrada' | 'salida';
+  physicalEntryConfirmed?: boolean;
+  onPrepareBox?: () => void;
   preselectedProduct?: Producto | null;
   onSubmit: (data: { productoId: string; tipo: 'entrada' | 'salida'; cantidad: number; nota?: string; operationId?: string }) => Promise<void>;
 }
@@ -23,6 +25,8 @@ export const MovementFormModal: React.FC<MovementFormModalProps> = ({
   products,
   defaultType = 'entrada',
   preselectedProduct = null,
+  physicalEntryConfirmed = false,
+  onPrepareBox,
   onSubmit,
 }) => {
   const { showToast } = useToast();
@@ -32,10 +36,13 @@ export const MovementFormModal: React.FC<MovementFormModalProps> = ({
   const [cantidad, setCantidad] = useState<string>('');
   const [nota, setNota] = useState('');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [pendingEntry, setPendingEntry] = useState<{ product: Producto; units: number } | null>(null);
+  const submitting = React.useRef(false);
   const [loading, setLoading] = useState(false);
   const [operationId, setOperationId] = useState<string>(() => generateOperationId('mov'));
 
   useEffect(() => {
+    setPendingEntry(null);
     setTipo(defaultType);
     if (preselectedProduct) {
       setSelectedProduct(preselectedProduct);
@@ -63,6 +70,7 @@ export const MovementFormModal: React.FC<MovementFormModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting.current || pendingEntry) return;
 
     if (!selectedProduct) {
       showToast('Seleccioná un producto de la lista', 'warning');
@@ -83,43 +91,88 @@ export const MovementFormModal: React.FC<MovementFormModalProps> = ({
       return;
     }
 
+    if (tipo === 'entrada' && !physicalEntryConfirmed) {
+      setPendingEntry({ product: selectedProduct, units: parsedCantidad });
+      return;
+    }
+    await saveMovement(selectedProduct, parsedCantidad);
+  };
+
+  const saveMovement = async (product: Producto, units: number) => {
+    if (submitting.current) return;
+    submitting.current = true;
     try {
       setLoading(true);
       await onSubmit({
-        productoId: selectedProduct.id,
+        productoId: product.id,
         tipo,
-        cantidad: parsedCantidad,
+        cantidad: units,
         nota: nota.trim() || undefined,
         operationId,
       });
       showToast(
-        `${tipo === 'entrada' ? 'Entrada' : 'Salida'} de ${parsedCantidad} u. registrada para ${selectedProduct.nombre}`,
+        `${tipo === 'entrada' ? 'Entrada' : 'Salida'} de ${units} u. registrada para ${product.nombre}`,
         'success'
       );
       onClose();
     } catch (err: any) {
       showToast(err.message || 'Error al registrar el movimiento', 'error');
     } finally {
+      submitting.current = false;
       setLoading(false);
     }
   };
 
+  const close = () => {
+    if (!submitting.current) onClose();
+  };
+
+  if (pendingEntry) {
+    return (
+      <Modal isOpen={isOpen} onClose={close} title="Antes de sumar stock" maxWidth="sm">
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-orange-200 bg-orange-50 p-3 [overflow-wrap:anywhere]">
+            <p className="text-sm font-bold text-slate-900">{pendingEntry.product.nombre}</p>
+            <p className="text-sm text-orange-900">Se sumarán {pendingEntry.units} unidades al stock.</p>
+          </div>
+          <p className="text-base font-semibold text-slate-900">¿La mercadería ya se encuentra físicamente en el depósito?</p>
+          <p className="text-sm text-slate-600">Si llegó en una caja registrada, usá Recibir mercadería para evitar duplicar el ingreso.</p>
+          <div className="grid gap-2">
+            <Button loading={loading} onClick={() => saveMovement(pendingEntry.product, pendingEntry.units)}>
+              Sí, registrar ingreso
+            </Button>
+            {onPrepareBox && (
+              <Button variant="outline" disabled={loading} onClick={() => { close(); onPrepareBox(); }}>
+                No, preparar caja
+              </Button>
+            )}
+            <Button variant="secondary" disabled={loading} onClick={() => setPendingEntry(null)}>
+              Volver a editar
+            </Button>
+          </div>
+        </div>
+      </Modal>
+    );
+  }
+
   return (
     <Modal
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={close}
       title={tipo === 'entrada' ? 'Registrar Entrada de Stock' : 'Registrar Salida de Stock'}
       maxWidth="md"
     >
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4 [overflow-wrap:anywhere]">
         {/* Selector de Tipo (Entrada / Salida) */}
         <div className="grid grid-cols-2 gap-2 bg-slate-100 p-1.5 rounded-2xl">
           <button
             type="button"
+            aria-pressed={tipo === 'entrada'}
+            disabled={loading}
             onClick={() => setTipo('entrada')}
-            className={`flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            className={`flex items-center justify-center min-h-11 px-1 gap-1.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               tipo === 'entrada'
-                ? 'bg-emerald-600 text-white shadow-xs'
+                ? 'bg-orange-700 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
@@ -128,8 +181,10 @@ export const MovementFormModal: React.FC<MovementFormModalProps> = ({
           </button>
           <button
             type="button"
+            aria-pressed={tipo === 'salida'}
+            disabled={loading}
             onClick={() => setTipo('salida')}
-            className={`flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            className={`flex items-center justify-center min-h-11 px-1 gap-1.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               tipo === 'salida'
                 ? 'bg-rose-600 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
@@ -140,16 +195,28 @@ export const MovementFormModal: React.FC<MovementFormModalProps> = ({
           </button>
         </div>
 
+        <p className={`rounded-xl border px-3 py-2.5 text-sm ${tipo === 'entrada'
+          ? 'border-orange-200 bg-orange-50 text-orange-900'
+          : 'border-rose-200 bg-rose-50 text-rose-900'}`}>
+          {tipo === 'entrada'
+            ? 'Suma stock al confirmar. Usá esta opción solo si la mercadería ya llegó sin una caja registrada.'
+            : 'Resta stock al confirmar. Registrá la cantidad que sale del depósito.'}
+        </p>
+
         {/* Buscador de producto con autocomplete */}
-        <div className="relative">
-          <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+        <div className="relative" onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) setIsDropdownOpen(false);
+        }}>
+          <label htmlFor="movement-product" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
             Producto *
           </label>
           <div className="relative">
             <input
+              id="movement-product"
               type="text"
+              autoComplete="off"
               required
-              placeholder="Buscar por nombre, marca o código..."
+              placeholder="Nombre, marca o código"
               value={searchProd}
               onChange={(e) => {
                 setSearchProd(e.target.value);
@@ -157,14 +224,14 @@ export const MovementFormModal: React.FC<MovementFormModalProps> = ({
                 setIsDropdownOpen(true);
               }}
               onFocus={() => setIsDropdownOpen(true)}
-              className="w-full rounded-xl border border-slate-200 hover:border-slate-300 bg-white pl-9 pr-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 shadow-xs"
+              className="w-full rounded-xl border border-slate-200 hover:border-slate-300 bg-white pl-9 pr-2 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 shadow-xs"
             />
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
           </div>
 
           {/* Menú desplegable */}
           {isDropdownOpen && (
-            <div className="absolute left-0 right-0 top-full mt-1 bg-white rounded-2xl border border-slate-200 shadow-xl max-h-56 overflow-y-auto z-20 divide-y divide-slate-100">
+            <div className="relative mt-1 bg-white rounded-2xl border border-slate-200 shadow-xl max-h-56 overflow-y-auto z-20 divide-y divide-slate-100">
               {searchResults.length === 0 ? (
                 <div className="p-3 text-xs text-slate-500 text-center font-medium">
                   No se encontraron productos coincidentes
@@ -173,22 +240,23 @@ export const MovementFormModal: React.FC<MovementFormModalProps> = ({
                 searchResults.map((p) => {
                   const status = SearchEngine.getStockStatus(p.cantidad, p.stockMinimo);
                   return (
-                    <div
+                    <button
+                      type="button"
                       key={p.id}
                       onClick={() => handleSelectProduct(p)}
-                      className="p-2.5 hover:bg-indigo-50/40 cursor-pointer flex items-center justify-between text-xs transition-colors"
+                      className="w-full text-left min-h-12 p-2.5 hover:bg-indigo-50 cursor-pointer flex items-center justify-between text-xs transition-colors"
                     >
-                      <div className="flex flex-col pr-2 min-w-0">
-                        <span className="font-semibold text-slate-900 truncate">{p.nombre}</span>
+                      <span className="flex flex-col pr-2 min-w-0">
+                        <span className="font-semibold text-sm text-slate-900">{p.nombre}</span>
                         <span className="text-[11px] font-semibold text-indigo-700">
                           {p.marca && p.marca.trim() ? p.marca : <span className="text-slate-400 font-normal">Sin marca</span>}
                           <span className="font-mono text-slate-400 font-normal ml-1.5">· {p.codigo || 'S/C'}</span>
                         </span>
-                      </div>
-                      <span className={`font-mono font-bold ${status.colorClass}`}>
+                      </span>
+                      <span className={`font-mono shrink-0 font-bold ${status.colorClass}`}>
                         Stock: {p.cantidad ?? 0}
                       </span>
-                    </div>
+                    </button>
                   );
                 })
               )}
@@ -198,9 +266,10 @@ export const MovementFormModal: React.FC<MovementFormModalProps> = ({
 
         {/* Indicador de producto seleccionado */}
         {selectedProduct && (
-          <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200/80 flex items-center justify-between text-xs">
+          <div className="bg-indigo-50 p-3 rounded-2xl border border-indigo-100 flex flex-wrap gap-2 items-center justify-between text-xs">
             <div>
-              <span className="text-slate-500 font-medium block">
+              <strong className="block text-sm text-slate-900">{selectedProduct.nombre}</strong>
+              <span className="text-slate-600 font-medium block">
                 {selectedProduct.marca?.trim() ? `Marca: ${selectedProduct.marca} · ` : 'Sin marca · '}Stock Disponible:
               </span>
               <strong className="text-sm font-mono text-slate-900">
@@ -214,7 +283,7 @@ export const MovementFormModal: React.FC<MovementFormModalProps> = ({
         )}
 
         {/* Cantidad y Nota */}
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-[7rem_1fr] items-end gap-3">
           <div>
             <Input
               label="Cantidad *"
@@ -234,18 +303,18 @@ export const MovementFormModal: React.FC<MovementFormModalProps> = ({
             />
           </div>
 
-          <div className="col-span-2">
+          <div>
             <Input
-              label="Motivo / Nota (Opcional)"
+              label="Motivo o nota (opcional)"
               value={nota}
               onChange={(e) => setNota(e.target.value)}
-              placeholder="Ej: Factura A-0012, Remito, Mostrador..."
+              placeholder="Ej. Remito 0123"
             />
           </div>
         </div>
 
         {/* Botones */}
-        <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-3 border-t border-slate-100">
           <Button type="button" variant="secondary" onClick={onClose} disabled={loading}>
             Cancelar
           </Button>

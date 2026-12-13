@@ -32,97 +32,53 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
     });
   }, [movements, search, typeFilter]);
 
+  const filters = [
+    { type: 'all', label: `Todos (${movements.length})`, active: 'bg-indigo-600 border-indigo-600 text-white' },
+    { type: 'entrada', label: 'Entradas', active: 'bg-emerald-100 border-emerald-300 text-emerald-900' },
+    { type: 'salida', label: 'Salidas', active: 'bg-rose-100 border-rose-300 text-rose-900' },
+    { type: 'creacion', label: 'Altas iniciales', active: 'bg-indigo-100 border-indigo-300 text-indigo-900' },
+  ];
+
   return (
-    <div className="flex flex-col gap-4">
-      {/* Barra superior de búsqueda y nuevo movimiento */}
-      <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-        <div className="relative flex-1">
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar movimiento por producto o nota..."
-            className="w-full bg-white border border-slate-200 hover:border-slate-300 rounded-2xl pl-11 pr-10 py-3 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 shadow-xs transition-all"
-          />
-          <Search className="w-5 h-5 text-slate-400 absolute left-3.5 top-3.5" />
-          {search && (
-            <button
-              onClick={() => setSearch('')}
-              aria-label="Limpiar búsqueda"
-              className="p-1 text-slate-400 hover:text-slate-600 absolute right-3 top-3 rounded-lg cursor-pointer transition-colors"
-            >
-              <X className="w-4 h-4" />
+    <div className="flex min-w-0 flex-col gap-4">
+      <section className="afm-panel space-y-3" aria-label="Buscar y filtrar movimientos">
+        <div className="afm-toolbar">
+          <div className="relative min-w-0 flex-1 basis-72">
+            <input type="search" value={search} onChange={(e) => setSearch(e.target.value)}
+              aria-label="Buscar movimiento por producto o nota"
+              placeholder="Buscar por producto o nota..."
+              className="w-full min-h-12 bg-white rounded-xl border border-indigo-300 pl-10 pr-10 text-base placeholder:text-slate-500 placeholder:text-xs sm:placeholder:text-sm focus:ring-2 focus:ring-indigo-100 focus:border-indigo-600 [&::-webkit-search-cancel-button]:hidden"
+            />
+            <Search className="w-5 h-5 text-indigo-600 absolute left-3 top-3.5 pointer-events-none" />
+            {search && (
+              <button onClick={() => setSearch('')} aria-label="Limpiar búsqueda"
+                className="absolute top-0 right-0 h-full w-11 grid place-items-center rounded-xl text-slate-600 hover:bg-indigo-50">
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+          <Button onClick={onOpenNewMovement} icon={<Plus className="w-4 h-4" />}
+            className="w-full sm:w-auto" aria-label="Registrar nuevo movimiento de stock">
+            Nuevo movimiento
+          </Button>
+        </div>
+        <div className="afm-filter-row" role="group" aria-label="Tipo de movimiento">
+          {filters.map(({ type, label, active }) => (
+            <button key={type} aria-pressed={typeFilter === type} onClick={() => setTypeFilter(type)}
+              className={`min-h-11 px-3 rounded-xl border text-xs font-semibold transition-colors ${typeFilter === type ? active : 'bg-white text-slate-700 border-slate-200 hover:bg-indigo-50'}`}>
+              {label}
             </button>
-          )}
+          ))}
         </div>
+      </section>
 
-        <Button
-          onClick={onOpenNewMovement}
-          icon={<Plus className="w-4 h-4" />}
-          aria-label="Registrar nuevo movimiento de stock"
-        >
-          Nuevo Movimiento
-        </Button>
-      </div>
-
-      {/* Filtro por tipo y Contador de movimientos */}
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-          <button
-            onClick={() => setTypeFilter('all')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-              typeFilter === 'all'
-                ? 'bg-slate-900 text-white shadow-xs'
-                : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-            }`}
-          >
-            Todos ({movements.length})
-          </button>
-          <button
-            onClick={() => setTypeFilter('entrada')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-              typeFilter === 'entrada'
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'bg-white text-emerald-700 border border-emerald-200 hover:bg-emerald-50'
-            }`}
-          >
-            Entradas
-          </button>
-          <button
-            onClick={() => setTypeFilter('salida')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-              typeFilter === 'salida'
-                ? 'bg-rose-600 text-white shadow-xs'
-                : 'bg-white text-rose-700 border border-rose-200 hover:bg-rose-50'
-            }`}
-          >
-            Salidas
-          </button>
-          <button
-            onClick={() => setTypeFilter('creacion')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-              typeFilter === 'creacion'
-                ? 'bg-indigo-600 text-white shadow-xs'
-                : 'bg-white text-indigo-700 border border-indigo-200 hover:bg-indigo-50'
-            }`}
-          >
-            Altas Iniciales
-          </button>
-        </div>
-
-        {/* H-A11Y-05: Contador de movimientos con aria-live="polite" */}
-        <div
-          className="text-xs text-slate-500 font-semibold px-1"
-          aria-live="polite"
-          aria-atomic="true"
-        >
-          Mostrando {filteredMovements.length} movimiento{filteredMovements.length !== 1 ? 's' : ''}
-        </div>
+      <div className="text-sm text-slate-600 font-semibold px-1" aria-live="polite" aria-atomic="true">
+        Mostrando {filteredMovements.length} movimiento{filteredMovements.length !== 1 ? 's' : ''}
       </div>
 
       {/* Lista */}
       {filteredMovements.length === 0 ? (
-        <div className="bg-white rounded-3xl p-12 border border-dashed border-slate-200 text-center flex flex-col items-center gap-2">
+        <div className="afm-panel py-10 border border-dashed border-slate-200 text-center flex flex-col items-center gap-2">
           <ArrowLeftRight className="w-8 h-8 text-slate-300" />
           <h4 className="text-sm font-semibold text-slate-800">Sin movimientos registrados</h4>
           <p className="text-xs text-slate-500 font-medium">
@@ -131,11 +87,11 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
         </div>
       ) : (
         <>
-          <div className="hidden sm:block">
+          <div className="hidden xl:block">
             <MovementTable movements={filteredMovements} onRevert={onRevertMovement} />
           </div>
 
-          <div className="sm:hidden flex flex-col gap-2.5">
+          <div className="xl:hidden grid gap-3 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
             {filteredMovements.map((m) => (
               <MovementCard key={m.id} movement={m} onRevert={onRevertMovement} />
             ))}

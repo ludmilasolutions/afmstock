@@ -7,10 +7,12 @@ import { ProductCard } from '@/components/products/ProductCard';
 import { Button } from '@/components/common/Button';
 import { Search, Plus, Download, X } from 'lucide-react';
 
+type StockFilter = 'all' | 'low' | 'availableLow' | 'critical' | 'archived';
+
 interface ProductsViewProps {
   products: Producto[];
   initialCategory?: string;
-  initialStockFilter?: 'all' | 'low' | 'critical' | 'archived';
+  initialStockFilter?: StockFilter;
   onAddProduct: () => void;
   onEditProduct: (p: Producto) => void;
   onAdjustProduct: (p: Producto) => void;
@@ -35,7 +37,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState(initialCategory);
   const [selectedBrand, setSelectedBrand] = useState('');
-  const [stockFilter, setStockFilter] = useState<'all' | 'low' | 'critical' | 'archived'>(initialStockFilter);
+  const [stockFilter, setStockFilter] = useState<StockFilter>(initialStockFilter);
   const [sortField, setSortField] = useState<'nombre' | 'cantidad' | 'codigo'>('nombre');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
 
@@ -62,7 +64,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
 
     // 1. Filtro por categoría (se aplica primero para acotar el universo)
     if (selectedCategory) {
-      result = result.filter((p) => p.categoria === selectedCategory);
+      result = result.filter((p) => p.categoria?.trim() === selectedCategory);
     }
 
     // 1b. Filtro por marca normalizada
@@ -73,7 +75,9 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
     }
 
     // 2. Filtro por nivel de stock
-    if (stockFilter === 'low') {
+    if (stockFilter === 'availableLow') {
+      result = result.filter((p) => !p.unificadoEnId && SearchEngine.getStockStatus(p.cantidad, p.stockMinimo).level === 'low');
+    } else if (stockFilter === 'low') {
       result = result.filter((p) => (p.cantidad || 0) < (p.stockMinimo || 5));
     } else if (stockFilter === 'critical') {
       result = result.filter((p) => (p.cantidad || 0) <= 0);
@@ -131,164 +135,122 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
     URL.revokeObjectURL(url);
   };
 
+  const lowSelected = stockFilter === 'low' || stockFilter === 'availableLow';
+  const filters = [
+    { id: 'all', title: `Todos (${activeCount})`, active: 'bg-indigo-600 border-indigo-600 text-white' },
+    { id: 'low', title: 'Stock bajo', active: 'bg-amber-100 border-amber-300 text-amber-950' },
+    { id: 'critical', title: 'Sin stock', active: 'bg-rose-100 border-rose-300 text-rose-900' },
+    { id: 'archived', title: `Archivados (${archivedCount})`, active: 'bg-slate-700 border-slate-700 text-white' },
+  ] as const;
+
   return (
-    <div className="flex flex-col gap-4">
-      {/* Barra de Búsqueda y Botón Nuevo */}
-      <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-        <div className="relative flex-1">
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar por nombre, código, marca..."
-            className="w-full bg-white border border-slate-200 hover:border-slate-300 rounded-2xl pl-11 pr-10 py-3 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 shadow-xs transition-all"
-          />
-          <Search className="w-5 h-5 text-slate-400 absolute left-3.5 top-3.5" />
-          {search && (
-            <button
-              onClick={() => setSearch('')}
-              aria-label="Limpiar búsqueda"
-              className="p-1 text-slate-400 hover:text-slate-600 absolute right-3 top-3 rounded-lg cursor-pointer transition-colors"
-            >
-              <X className="w-4 h-4" />
+    <div className="flex min-w-0 flex-col gap-4">
+      <section className="afm-panel space-y-3" aria-label="Buscar y filtrar inventario">
+        <div className="afm-toolbar">
+          <div className="relative min-w-0 flex-1 basis-72">
+            <input
+              type="search"
+              aria-label="Buscar producto por nombre, código o marca"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar por nombre, código, marca..."
+              className="w-full min-h-12 bg-white rounded-xl border border-indigo-300 pl-10 pr-10 text-base placeholder:text-slate-500 placeholder:text-xs sm:placeholder:text-sm focus:ring-2 focus:ring-indigo-100 focus:border-indigo-600 [&::-webkit-search-cancel-button]:hidden"
+            />
+            <Search className="w-5 h-5 text-indigo-600 absolute left-3 top-3.5 pointer-events-none" />
+            {search && (
+              <button onClick={() => setSearch('')} aria-label="Limpiar búsqueda"
+                className="absolute top-0 right-0 h-full w-11 grid place-items-center rounded-xl text-slate-600 hover:bg-indigo-50">
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-[auto_1fr] gap-2 w-full sm:w-auto">
+            <Button variant="outline" onClick={exportToCSV} icon={<Download className="w-4 h-4 shrink-0" />}
+              title="Exportar inventario completo a CSV" aria-label="Exportar inventario completo a CSV">
+              Exportar
+            </Button>
+            <Button onClick={onAddProduct} icon={<Plus className="w-4 h-4 shrink-0" />} aria-label="Crear nuevo producto">
+              Nuevo producto
+            </Button>
+          </div>
+        </div>
+
+        <div className="afm-filter-row" role="group" aria-label="Estado del inventario">
+          {filters.map(({ id, title, active }) => {
+            if (id === 'archived' && !archivedCount && stockFilter !== 'archived') return null;
+            const selected = id === 'low' ? lowSelected : stockFilter === id;
+            return (
+              <button key={id} onClick={() => setStockFilter(id)} aria-pressed={selected}
+                className={`min-h-11 px-3 rounded-xl border text-xs font-semibold transition-colors ${selected ? active : 'bg-white text-slate-700 border-slate-200 hover:bg-indigo-50'}`}>
+                {title}
+              </button>
+            );
+          })}
+          {lowSelected && (
+            <label className="flex items-center gap-2 min-h-11 text-sm text-slate-700 cursor-pointer">
+              <input type="checkbox" className="h-5 w-5 accent-indigo-600" checked={stockFilter === 'low'}
+                onChange={(event) => setStockFilter(event.target.checked ? 'low' : 'availableLow')} />
+              Incluir productos sin stock
+            </label>
+          )}
+        </div>
+        <div className="afm-filter-row border-t border-slate-100 pt-3">
+          <select aria-label="Filtrar por marca" value={selectedBrand} onChange={(e) => setSelectedBrand(e.target.value)}
+            className="min-w-0 max-w-full min-h-11 px-3 rounded-xl text-sm font-semibold border bg-white text-slate-700 border-slate-200">
+            <option value="">Todas las marcas</option>
+            {brands.map((b) => <option key={b.key} value={b.key}>{b.label} ({b.count})</option>)}
+            <option value="__sin_marca__">Sin marca</option>
+          </select>
+          {categories.length > 5 ? (
+            <select aria-label="Filtrar por categoría" value={selectedCategory} onChange={(e) => setSelectedCategory(e.target.value)}
+              className="min-w-0 max-w-full min-h-11 px-3 rounded-xl text-sm font-semibold border bg-white text-slate-700 border-slate-200">
+              <option value="">Todas las categorías</option>
+              {categories.map((cat) => <option key={cat} value={cat}>{cat}</option>)}
+            </select>
+          ) : categories.map((cat) => (
+            <button key={cat} aria-pressed={selectedCategory === cat}
+              onClick={() => setSelectedCategory(selectedCategory === cat ? '' : cat)}
+              className={`min-h-11 max-w-full [overflow-wrap:anywhere] px-3 border rounded-xl text-xs font-semibold ${selectedCategory === cat
+                ? 'bg-indigo-50 text-indigo-800 border-indigo-300'
+                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}`}>
+              {cat}
+            </button>
+          ))}
+          {(selectedBrand || selectedCategory) && (
+            <button onClick={() => { setSelectedBrand(''); setSelectedCategory(''); }}
+              className="flex items-center gap-1 text-sm text-indigo-700 font-semibold min-h-11">
+              <X className="h-4 w-4" /> Limpiar marca y categoría
             </button>
           )}
         </div>
+      </section>
 
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            onClick={exportToCSV}
-            icon={<Download className="w-4 h-4" />}
-            title="Exportar inventario completo a CSV"
-            aria-label="Exportar inventario completo a CSV"
-          >
-            Exportar
-          </Button>
-
-          <Button
-            onClick={onAddProduct}
-            icon={<Plus className="w-4 h-4" />}
-            aria-label="Crear nuevo producto"
-          >
-            Nuevo Producto
-          </Button>
-        </div>
-      </div>
-
-      {/* Filtros rápidos: Estado de stock y Categorías con H-UX-02 scroll hint & H-UX-03 toggle */}
-      <div className="flex flex-col gap-2">
-        <div className="relative">
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none pr-8">
-            <button
-              onClick={() => setStockFilter('all')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                stockFilter === 'all'
-                  ? 'bg-slate-900 text-white shadow-xs'
-                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-              }`}
-            >
-              Todos ({activeCount})
-            </button>
-            <button
-              onClick={() => setStockFilter('low')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                stockFilter === 'low'
-                  ? 'bg-amber-500 text-white shadow-xs'
-                  : 'bg-white text-amber-700 border border-amber-200 hover:bg-amber-50'
-              }`}
-            >
-              Stock Bajo
-            </button>
-            <button
-              onClick={() => setStockFilter('critical')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                stockFilter === 'critical'
-                  ? 'bg-rose-600 text-white shadow-xs'
-                  : 'bg-white text-rose-700 border border-rose-200 hover:bg-rose-50'
-              }`}
-            >
-              Sin Stock
-            </button>
-            {archivedCount > 0 && (
-              <button
-                onClick={() => setStockFilter('archived')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                  stockFilter === 'archived'
-                    ? 'bg-slate-700 text-white shadow-xs'
-                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-                }`}
-              >
-                Archivados ({archivedCount})
-              </button>
-            )}
-
-            {categories.length > 0 && <span className="text-slate-300 font-light select-none">|</span>}
-
-            {/* Filtro dinámico por marca normalizada */}
-            <select
-              aria-label="Filtrar por marca"
-              value={selectedBrand}
-              onChange={(e) => setSelectedBrand(e.target.value)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold border outline-none cursor-pointer transition-colors ${
-                selectedBrand
-                  ? 'bg-indigo-50 text-indigo-800 border-indigo-300'
-                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-              }`}
-            >
-              <option value="">Todas las marcas</option>
-              {brands.map((b) => (
-                <option key={b.key} value={b.key}>
-                  {b.label} ({b.count})
-                </option>
-              ))}
-              <option value="__sin_marca__">Sin marca</option>
-            </select>
-
-            {/* H-UX-03: Botón para resetear categoría cuando hay una seleccionada */}
-            {selectedCategory && (
-              <button
-                onClick={() => setSelectedCategory('')}
-                className="px-2.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 flex items-center gap-1 cursor-pointer transition-colors"
-                title="Quitar filtro de categoría"
-              >
-                <span>Todas las categorías</span>
-                <X className="w-3 h-3" />
-              </button>
-            )}
-
-            {categories.map((cat) => (
-              <button
-                key={cat}
-                onClick={() => setSelectedCategory(selectedCategory === cat ? '' : cat)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                  selectedCategory === cat
-                    ? 'bg-indigo-600 text-white shadow-xs'
-                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
-
-          {/* H-UX-02: Gradiente sutil indicador de scroll horizontal */}
-          <div className="pointer-events-none absolute right-0 top-0 bottom-1 w-8 bg-gradient-to-l from-[#F5F6FC] to-transparent" />
-        </div>
-
-        {/* H-A11Y-05: Contador de productos con aria-live="polite" */}
-        <div
-          className="text-xs text-slate-500 font-semibold px-1"
-          aria-live="polite"
-          aria-atomic="true"
-        >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="text-sm text-slate-600 font-semibold px-1" aria-live="polite" aria-atomic="true">
           Mostrando {filteredProducts.length} producto{filteredProducts.length !== 1 ? 's' : ''}
         </div>
+        {!search.trim() && (
+          <select aria-label="Ordenar productos" value={`${sortField}-${sortOrder}`}
+            onChange={(e) => {
+              const [field, order] = e.target.value.split('-');
+              setSortField(field as typeof sortField);
+              setSortOrder(order as typeof sortOrder);
+            }}
+            className="xl:hidden min-h-11 max-w-full rounded-xl bg-white border border-slate-200 px-2 text-sm text-slate-700">
+            <option value="nombre-asc">Nombre A–Z</option>
+            <option value="nombre-desc">Nombre Z–A</option>
+            <option value="codigo-asc">Código A–Z</option>
+            <option value="codigo-desc">Código Z–A</option>
+            <option value="cantidad-asc">Menor stock</option>
+            <option value="cantidad-desc">Mayor stock</option>
+          </select>
+        )}
       </div>
 
       {/* Resultados: Tabla en Desktop y Cards en Móvil */}
       {filteredProducts.length === 0 ? (
-        <div className="bg-white rounded-3xl p-12 border border-dashed border-slate-200 text-center flex flex-col items-center gap-2">
+        <div className="afm-panel py-10 border border-dashed border-slate-200 text-center flex flex-col items-center gap-2">
           <Search className="w-8 h-8 text-slate-300" />
           <h4 className="text-sm font-semibold text-slate-800">No se encontraron artículos</h4>
           <p className="text-xs text-slate-500 font-medium">
@@ -297,7 +259,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
         </div>
       ) : (
         <>
-          <div className="hidden sm:block">
+          <div className="hidden xl:block">
             <ProductTable
               products={filteredProducts}
               searchQuery={search}
@@ -313,7 +275,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
             />
           </div>
 
-          <div className="sm:hidden flex flex-col gap-2.5">
+          <div className="xl:hidden grid gap-3 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
             {filteredProducts.map((p) => (
               <ProductCard
                 key={p.id}

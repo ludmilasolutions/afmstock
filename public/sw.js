@@ -1,9 +1,10 @@
 // AFM STOCK - Safe Shell Service Worker
-const CACHE_NAME = 'afmstock-shell-v28';
+const CACHE_NAME = 'afmstock-shell-v29';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
-  '/manifest.json'
+  '/manifest.json',
+  '/images/deposito-hero.svg'
 ];
 
 self.addEventListener('install', (event) => {
@@ -18,7 +19,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys.map((key) => {
-          if (key !== CACHE_NAME) {
+          if (key.startsWith('afmstock-shell-') && key !== CACHE_NAME) {
             return caches.delete(key);
           }
         })
@@ -33,6 +34,7 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
   const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
 
   // EXCLUSIÓN ESTRICTA: jamás interceptar llamadas a Supabase, Firebase o APIs externas
   if (

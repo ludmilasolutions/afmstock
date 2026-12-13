@@ -20,6 +20,7 @@ describe('MovementFormModal Component', () => {
           onClose={handleClose}
           products={mockProducts}
           defaultType="entrada"
+          physicalEntryConfirmed
           preselectedProduct={mockProducts[0]}
           onSubmit={handleSubmit}
         />
@@ -81,5 +82,47 @@ describe('MovementFormModal Component', () => {
 
     expect(handleSubmit).not.toHaveBeenCalled();
     expect(await screen.findByText(/Stock insuficiente/i)).toBeInTheDocument();
+  });
+
+  it('puede preparar una caja antes de enviar un ingreso desde Movimientos', () => {
+    const onSubmit = vi.fn();
+    const onPrepareBox = vi.fn();
+    const onClose = vi.fn();
+    render(
+      <ToastProvider>
+        <MovementFormModal isOpen onClose={onClose} products={mockProducts}
+          preselectedProduct={mockProducts[0]} onPrepareBox={onPrepareBox} onSubmit={onSubmit} />
+      </ToastProvider>
+    );
+    fireEvent.change(screen.getByLabelText(/Cantidad/i), { target: { value: '2' } });
+    fireEvent.click(screen.getByRole('button', { name: /Registrar entrada/i }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('¿La mercadería ya se encuentra físicamente en el depósito?');
+    expect(onSubmit).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /No, preparar caja/i }));
+    expect(onPrepareBox).toHaveBeenCalledOnce();
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('mantiene la cantidad al volver y evita envíos dobles al confirmar una entrada', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    const onClose = vi.fn();
+    render(
+      <ToastProvider>
+        <MovementFormModal isOpen onClose={onClose} products={mockProducts}
+          preselectedProduct={mockProducts[0]} onSubmit={onSubmit} />
+      </ToastProvider>
+    );
+    fireEvent.change(screen.getByLabelText(/Cantidad/i), { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: /Registrar entrada/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Volver a editar/i }));
+    expect(screen.getByLabelText(/Cantidad/i)).toHaveValue(3);
+    fireEvent.click(screen.getByRole('button', { name: /Registrar entrada/i }));
+    const confirm = screen.getByRole('button', { name: /Sí, registrar ingreso/i });
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(onSubmit).toHaveBeenCalledOnce();
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ productoId: 'prod_1', tipo: 'entrada', cantidad: 3 }));
   });
 });

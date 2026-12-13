@@ -209,3 +209,17 @@ Branch: main at f98f3af
 - Publicación pendiente.
 
 - Commit 2df7bef3232ab2f3a4c2cda8c9ee3899af826dc5 en main. Netlify API deploy 6b1ee486797d3f9f761c635e, ready y commit coincidente. Página, index y OperationsHomeView responden HTTP 200. El chunk publicado contiene «Sumar stock ahora» y ya no contiene «Ingreso rápido». SW permanece v28.
+
+## Renovación visual local · 13 de diciembre de 2026
+
+- Punto de recuperación creado como tag `checkpoint/ui-renovation-20261213`; cambios hechos en la rama local `codex/afm-ui-renovation`. Se preservó sin modificar el directorio preexistente `supabase/repairs/`.
+- Inicio ahora presenta saludo por horario, estado real de conexión, ilustración SVG local del depósito, búsqueda principal, tres operaciones con jerarquía visual equivalente, señales explícitas sobre el efecto en existencias, actividad pendiente de cajas/traslados/recepciones parciales y métricas construidas con los productos recibidos por la app. Los indicadores navegan a los filtros de inventario.
+- «Sumar stock ahora» abre antes un diálogo que pregunta si la mercadería ya está físicamente en el depósito y ofrece registrar el ingreso o preparar una caja. «Preparar caja» no altera existencias; el retiro informa que reduce stock al confirmar. Se retiró el FAB móvil genérico que abría una entrada sin esa aclaración y duplicaba botones dentro de los módulos.
+- El lateral incorpora «Preparar caja», «Reportes y estadísticas» y «Modo práctica», a pedido del propietario. La barra inferior móvil se conserva. Se ajustaron el encabezado, campos compartidos, botones, diálogos para móvil, la pantalla de acceso (rótulo real AFM STOCK 4.0), áreas seguras móviles y movimiento reducido. Se preservaron los módulos y flujos existentes.
+- Se agregó ilustración vectorial local `public/images/deposito-hero.svg` y se elevó el caché del Service Worker a `afmstock-shell-v29` para invalidar el shell previo al siguiente despliegue.
+- PASS: prueba nueva `OperationsHomeView.test.tsx` cubre métricas, filtros, confirmación de ingreso físico, elección de preparar, búsqueda y acción de preparación independiente.
+- PASS: Vitest completo, 21 archivos y 87/87 pruebas; `npm run typecheck`; `npm run build`; `git diff --check`.
+- PASS: preview local Playwright con datos ficticios y sin conexión a servicios, a 320, 360, 390, 412, 768, 1024, 1366 y 1920 px. Sin desbordamiento horizontal ni errores de consola/página. El diálogo de confirmación también se verificó a 390 px. Capturas en `D:\stockafm-backups\ui-renovation-2026-12-13\home-<ancho>px.png`.
+- El build sigue mostrando los avisos conocidos sobre el chunk Firebase de 561.57 kB y la importación dinámica/estática de `supabase/client.ts`. No se modificaron dependencias ni se eliminó Firebase.
+- ALCANCE: esta revisión ejecutó la app de Inicio con datos de prueba en un harness local; las capturas no son una sesión autenticada real ni una certificación visual pantalla por pantalla de cada módulo. Los módulos existentes conservan sus pantallas y se benefician del shell y controles compartidos.
+- Sin cambios a Supabase, RPC, RLS, migraciones o datos comerciales. Sin publicación, commit ni push en esta etapa. El build queda local en la rama indicada, pendiente de aprobación directa para publicar.

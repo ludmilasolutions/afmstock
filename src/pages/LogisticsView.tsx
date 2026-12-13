@@ -12,6 +12,10 @@ import { useToast } from '@/context/ToastContext';
 import { formatDate } from '@/utils/formatters';
 import {
   Truck,
+  Package,
+  PackageOpen,
+  ArrowUpCircle,
+  History,
   CheckCircle2,
   Printer,
   Edit3,
@@ -201,80 +205,84 @@ export const LogisticsView: React.FC<LogisticsViewProps> = ({
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Centro de Operaciones Logísticas */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
-          <span className="text-2xl font-black font-mono text-indigo-600 block">{pendingBoxes.length}</span>
-          <span className="text-xs font-semibold text-slate-500">Cajas Pendientes</span>
-        </div>
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
-          <span className="text-2xl font-black font-mono text-amber-600 block">
-            {pendingBoxes.filter((b) => b.estado === 'en_traslado').length}
-          </span>
-          <span className="text-xs font-semibold text-slate-500">En Traslado</span>
-        </div>
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
-          <span className="text-2xl font-black font-mono text-emerald-600 block">
-            {boxes.filter((b) => b.estado === 'recibida_parcial').length}
-          </span>
-          <span className="text-xs font-semibold text-slate-500">Recep. Parciales</span>
-        </div>
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
-          <span className="text-2xl font-black font-mono text-slate-900 block">{withdrawals.length}</span>
-          <span className="text-xs font-semibold text-slate-500">Retiros Múltiples</span>
-        </div>
-      </div>
-
-      {/* Acciones principales y buscador por código / QR */}
-      <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-xs flex flex-col gap-3">
-        <div className="flex flex-wrap gap-2">
-          <Button variant="primary" onClick={() => setScannerOpen(true)} icon={<QrCode className="w-4 h-4" />}>
+      <section className="afm-panel flex flex-col gap-4" aria-label="Consultar cajas, traslados y retiros">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="afm-section-title flex items-center gap-2">
+            <Package className="h-5 w-5 shrink-0 text-indigo-600" />
+            Logística del depósito
+          </h2>
+          <Button variant="outline" className="w-full sm:w-auto" onClick={() => setScannerOpen(true)} icon={<QrCode className="w-5 h-5 text-indigo-600" />}>
             Escanear QR de Caja
           </Button>
-          {selectedForTransfer.length > 0 && (
-            <Button variant="warning" onClick={handleGroupTransfer} icon={<Truck className="w-4 h-4" />}>
-              Agrupar Traslado ({selectedForTransfer.length})
-            </Button>
-          )}
         </div>
 
-        <div className="relative">
-          <input
-            type="text"
-            value={searchCode}
-            onChange={(e) => setSearchCode(e.target.value)}
-            placeholder="Buscar por código manual (C-000001), traslado (T-000001) o producto..."
-            className="w-full bg-slate-50 border border-slate-200 rounded-2xl pl-10 pr-4 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 focus:bg-white"
-          />
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-        </div>
-
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
-          {[
-            { id: 'pendientes', label: `Cajas Pendientes (${pendingBoxes.length})` },
-            { id: 'traslados', label: `Traslados (${transfers.length})` },
-            { id: 'retiros', label: `Retiros (${withdrawals.length})` },
-            { id: 'historial', label: `Completadas / Canceladas (${completedBoxes.length})` },
-          ].map((t) => (
+        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4" role="group" aria-label="Vista de logística">
+          {([
+            { id: 'pendientes', label: 'Pendientes', count: pendingBoxes.length, Icon: PackageOpen },
+            { id: 'traslados', label: 'Traslados', count: transfers.length, Icon: Truck },
+            { id: 'retiros', label: 'Retiros', count: withdrawals.length, Icon: ArrowUpCircle },
+            { id: 'historial', label: 'Historial', count: completedBoxes.length, Icon: History },
+          ] as const).map(({ id, label, count, Icon }) => (
             <button
-              key={t.id}
-              onClick={() => setTab(t.id as any)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer ${
-                tab === t.id ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+              key={id}
+              type="button"
+              aria-pressed={tab === id}
+              onClick={() => setTab(id)}
+              className={`flex min-h-11 flex-wrap items-center justify-center gap-1.5 rounded-xl border px-1.5 py-2 text-xs font-semibold sm:text-sm ${
+                tab === id ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm' : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50'
               }`}
             >
-              {t.label}
+              <Icon className="hidden h-4 w-4 sm:block" aria-hidden="true" />
+              {label}
+              <span className={`rounded-full px-2 py-0.5 text-xs tabular-nums ${tab === id ? 'bg-white/20' : 'bg-indigo-50 text-indigo-800'}`}>
+                {count}
+              </span>
             </button>
           ))}
         </div>
-      </div>
+
+        {(tab === 'pendientes' || tab === 'historial') && (
+          <div className="space-y-2">
+            <label className="block text-sm font-semibold text-slate-800" htmlFor="logistics-search">
+              {tab === 'pendientes' ? 'Cajas pendientes' : 'Cajas completadas o canceladas'}
+            </label>
+            <div className="relative">
+              <input
+                id="logistics-search"
+                type="search"
+                value={searchCode}
+                onChange={(e) => setSearchCode(e.target.value)}
+                placeholder="Caja, traslado o producto"
+                className="w-full rounded-xl border border-indigo-200 bg-white py-3 pl-10 pr-2 text-base text-slate-900 shadow-xs focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+              />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-indigo-600" />
+            </div>
+            {tab === 'pendientes' && pendingBoxes.length > 0 && (
+              <div className="flex flex-wrap gap-2 text-xs font-semibold">
+                <span className="rounded-xl bg-blue-50 px-2.5 py-1.5 text-blue-900">
+                  En traslado · {pendingBoxes.filter((box) => box.estado === 'en_traslado').length}
+                </span>
+                <span className="rounded-xl bg-amber-50 px-2.5 py-1.5 text-amber-900">
+                  Recepciones parciales · {pendingBoxes.filter((box) => box.estado === 'recibida_parcial').length}
+                </span>
+              </div>
+            )}
+          </div>
+        )}
+        {selectedForTransfer.length > 0 && (
+          <Button variant="primary" onClick={handleGroupTransfer} icon={<Truck className="w-4 h-4" />}>
+            Agrupar Traslado ({selectedForTransfer.length})
+          </Button>
+        )}
+      </section>
 
       {/* Contenido por pestaña */}
       {(tab === 'pendientes' || tab === 'historial') && (
         <div className="flex flex-col gap-3">
           {(tab === 'pendientes' ? visiblePending : visibleHistory).length === 0 ? (
-            <div className="bg-white rounded-3xl p-10 border border-dashed border-slate-200 text-center text-sm text-slate-500">
-              No hay cajas en esta vista.
+            <div className="afm-panel border-dashed text-center text-sm text-slate-600">
+              <PackageOpen className="mx-auto mb-2 h-7 w-7 text-indigo-500" />
+              {searchCode.trim() ? 'No encontramos cajas con esa búsqueda.' : 'No hay cajas en esta vista.'}
             </div>
           ) : (
             (tab === 'pendientes' ? visiblePending : visibleHistory).map((box) => {
@@ -285,10 +293,10 @@ export const LogisticsView: React.FC<LogisticsViewProps> = ({
               return (
                 <div
                   key={box.id}
-                  className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-xs flex flex-col gap-3"
+                  className={`afm-panel flex flex-col gap-3 [overflow-wrap:anywhere] ${isSelected ? 'ring-2 ring-indigo-400' : ''}`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
                       {tab === 'pendientes' && (box.estado === 'preparada' || box.estado === 'borrador') && (
                         <input
                           type="checkbox"
@@ -301,14 +309,14 @@ export const LogisticsView: React.FC<LogisticsViewProps> = ({
                             )
                           }
                           aria-label={`Seleccionar caja ${box.codigo} para traslado`}
-                          className="w-4 h-4 rounded accent-indigo-600"
+                          className="h-6 w-6 cursor-pointer rounded accent-indigo-600"
                         />
                       )}
                       <span className="font-mono text-base font-black text-slate-900">{box.codigo}</span>
                       {statusBadge(box.estado)}
-                      <span className="text-[11px] text-slate-500 font-mono">v{box.version || 1}</span>
+                      <span className="text-xs text-slate-600 tabular-nums">v{box.version || 1}</span>
                       {box.trasladoCodigo && (
-                        <span className="text-[11px] font-mono bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-md font-bold">
+                        <span className="text-xs font-mono bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-md font-bold">
                           {box.trasladoCodigo}
                         </span>
                       )}
@@ -316,26 +324,29 @@ export const LogisticsView: React.FC<LogisticsViewProps> = ({
                     <span className="text-xs text-slate-500">{formatDate(box.fechaCreacion)}</span>
                   </div>
 
-                  <div className="text-xs text-slate-700 flex flex-wrap gap-1.5">
+                  <ul className="grid gap-1.5 text-sm lg:grid-cols-2">
                     {box.items.map((it) => (
-                      <span
-                        key={it.productoId}
-                        className="bg-slate-50 border border-slate-200/80 rounded-lg px-2 py-1"
-                      >
-                        <strong>{it.productoNombre}</strong>: {it.cantidadRecibida}/{it.cantidadEsperada}
-                      </span>
+                      <li key={it.productoId} className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2">
+                        <span className="min-w-0">
+                          <strong className="block text-slate-900">{it.productoNombre}</strong>
+                          <span className="text-xs text-slate-600">{[it.productoMarca, it.productoCodigo].filter(Boolean).join(' · ')}</span>
+                        </span>
+                        <span className="shrink-0 font-semibold tabular-nums text-slate-700">
+                          <span className="sr-only">Recibido </span>{it.cantidadRecibida} / {it.cantidadEsperada}
+                        </span>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
 
                   {box.observaciones && (
-                    <p className="text-xs text-slate-500 italic">"{box.observaciones}"</p>
+                    <p className="text-sm text-slate-600">{box.observaciones}</p>
                   )}
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
-                    <span className="text-xs font-mono text-slate-600">
+                    <span className="text-sm tabular-nums text-slate-700">
                       Recibido: <strong>{totalRec}</strong> / {totalExp} u.
                     </span>
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap [&>button]:min-h-11 [&>button]:px-2">
                       <Button
                         variant="outline"
                         size="sm"
@@ -360,6 +371,7 @@ export const LogisticsView: React.FC<LogisticsViewProps> = ({
                           </Button>
                           <Button
                             size="sm"
+                            className="!bg-emerald-700 hover:!bg-emerald-800"
                             onClick={() => setBoxToReceive(box)}
                             icon={<CheckCircle2 className="w-3.5 h-3.5" />}
                           >
@@ -368,6 +380,7 @@ export const LogisticsView: React.FC<LogisticsViewProps> = ({
                           {totalRec === 0 && (
                             <Button
                               variant="ghost"
+                              className="!text-rose-700 hover:!bg-rose-50"
                               size="sm"
                               onClick={async () => {
                                 try {
@@ -396,14 +409,20 @@ export const LogisticsView: React.FC<LogisticsViewProps> = ({
       {tab === 'traslados' && (
         <div className="flex flex-col gap-3">
           {transfers.length === 0 ? (
-            <div className="bg-white rounded-3xl p-10 border border-dashed border-slate-200 text-center text-sm text-slate-500">
+            <div className="afm-panel border-dashed text-center text-sm text-slate-600">
               No hay traslados agrupados todavía. Seleccioná cajas preparadas para agruparlas.
             </div>
           ) : (
             transfers.map((t) => (
-              <div key={t.id} className="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs flex items-center justify-between gap-3">
-                <div>
-                  <span className="font-mono font-black text-slate-900">{t.codigo}</span>
+              <div key={t.id} className="afm-panel flex flex-wrap items-center justify-between gap-3 [overflow-wrap:anywhere]">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Truck className="h-5 w-5 text-indigo-600" />
+                    <span className="font-mono font-black text-slate-900">{t.codigo}</span>
+                    <Badge variant={t.estado === 'completado' ? 'ok' : t.estado === 'cancelado' ? 'neutral' : 'indigo'}>
+                      {t.estado === 'en_traslado' ? 'En traslado' : t.estado}
+                    </Badge>
+                  </div>
                   <p className="text-xs text-slate-600 mt-0.5">
                     Cajas ({t.cajaCodigos.length}): {t.cajaCodigos.join(', ')}
                   </p>
@@ -418,24 +437,24 @@ export const LogisticsView: React.FC<LogisticsViewProps> = ({
       {tab === 'retiros' && (
         <div className="flex flex-col gap-3">
           {withdrawals.length === 0 ? (
-            <div className="bg-white rounded-3xl p-10 border border-dashed border-slate-200 text-center text-sm text-slate-500">
+            <div className="afm-panel border-dashed text-center text-sm text-slate-600">
               No hay retiros múltiples registrados todavía.
             </div>
           ) : (
             withdrawals.map((r) => (
-              <div key={r.id} className="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs flex flex-col gap-2">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono font-black text-rose-700">{r.codigo}</span>
+              <div key={r.id} className="afm-panel flex flex-col gap-3 [overflow-wrap:anywhere]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="flex items-center gap-2 font-mono font-black text-rose-800"><ArrowUpCircle className="h-5 w-5" />{r.codigo}</span>
                   <span className="text-xs text-slate-500">{formatDate(r.fechaCreacion)}</span>
                 </div>
                 <div className="flex flex-wrap gap-1.5 text-xs">
                   {r.items.map((it) => (
-                    <span key={it.productoId} className="bg-rose-50 text-rose-900 border border-rose-200/70 px-2 py-0.5 rounded-lg">
+                    <span key={it.productoId} className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-900">
                       {it.productoNombre}: <strong>−{it.cantidad}</strong>
                     </span>
                   ))}
                 </div>
-                {r.observaciones && <p className="text-xs text-slate-500 italic">"{r.observaciones}"</p>}
+                {r.observaciones && <p className="text-sm text-slate-600">{r.observaciones}</p>}
               </div>
             ))
           )}
@@ -476,7 +495,7 @@ export const LogisticsView: React.FC<LogisticsViewProps> = ({
       <Modal isOpen={scannerOpen} onClose={() => setScannerOpen(false)} title="Escanear Código QR de Caja" maxWidth="sm">
         <div className="flex flex-col gap-3 items-center">
           {scannerError ? (
-            <p className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-xl p-3 text-center">
+            <p className="text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-xl p-3 text-center">
               {scannerError}
             </p>
           ) : (

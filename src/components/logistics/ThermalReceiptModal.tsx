@@ -109,16 +109,17 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={`Comprobante Térmico — ${box.codigo}`} maxWidth="sm">
       <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-between text-xs">
-          <span className="font-semibold text-slate-600">Ancho de rollo:</span>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-indigo-50 p-2.5 text-sm">
+          <span className="font-semibold text-indigo-950">Ancho de rollo</span>
           <div className="flex gap-1.5">
             {(['80mm', '58mm'] as const).map((w) => (
               <button
                 key={w}
                 type="button"
                 onClick={() => setPaperWidth(w)}
-                className={`px-2.5 py-1 rounded-lg font-bold cursor-pointer ${
-                  paperWidth === w ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'
+                aria-pressed={paperWidth === w}
+                className={`px-3 min-h-11 text-sm rounded-xl font-bold cursor-pointer ${
+                  paperWidth === w ? 'bg-indigo-600 text-white shadow-sm' : 'bg-white text-slate-700 hover:text-indigo-700'
                 }`}
               >
                 {w}
@@ -134,7 +135,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
         )}
 
         {/* Vista previa monocromática fiel al ticket térmico */}
-        <div className="bg-white border-2 border-dashed border-slate-300 rounded-xl p-4 font-mono text-xs text-black mx-auto w-full max-w-[290px]">
+        <div className="bg-white border-2 border-dashed border-slate-300 rounded-xl p-4 font-mono text-xs text-black mx-auto w-full max-w-[290px] [overflow-wrap:anywhere]">
           <div className="text-center">
             <div className="font-bold text-sm">FERRETERIA CARNEVALE</div>
             <div className="text-[11px]">AFM STOCK — DEPOSITO</div>
@@ -179,7 +180,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+        <div className="grid grid-cols-1 sm:flex sm:items-center sm:justify-end gap-2 pt-3 border-t border-slate-100">
           <Button variant="secondary" onClick={onClose}>
             Cerrar
           </Button>

@@ -49,7 +49,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     <ToastContext.Provider value={{ showToast }}>
       {children}
       {/* Toast container flotante */}
-      <div className="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4">
+      <div aria-live="polite" className="fixed top-4 right-0 z-[80] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-3">
         {toasts.map((toast) => (
           <div
             key={toast.id}
@@ -57,7 +57,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           >
             <div className="flex items-center gap-3 pr-2">
               {icons[toast.type]}
-              <span className="text-sm font-medium">{toast.message}</span>
+              <span className="text-sm font-medium [overflow-wrap:anywhere]">{toast.message}</span>
             </div>
             <button
               onClick={() => removeToast(toast.id)}

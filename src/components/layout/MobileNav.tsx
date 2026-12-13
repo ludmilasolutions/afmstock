@@ -26,7 +26,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({
   const isMoreActive = activeSection !== 'inicio' && activeSection !== 'logistica';
 
   return (
-    <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200 z-40 flex items-center justify-around py-1.5 px-2 shadow-lg">
+    <nav aria-label="Navegación móvil" className="afm-mobile-nav md:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200 z-40 flex items-center justify-around py-1.5 px-2 shadow-lg">
       <button
         onClick={() => onNavigate('inicio')}
         aria-label="Ir a Inicio"
