@@ -51,7 +51,7 @@ export const InteractiveTourOverlay: React.FC<InteractiveTourOverlayProps> = ({
   const isLast = stepIndex === tutorial.steps.length - 1;
 
   return (
-    <div className="fixed inset-0 z-50 pointer-events-none" role="dialog" aria-modal="true" aria-label={tutorial.title}>
+    <div className="fixed inset-0 z-[60] pointer-events-none" role="dialog" aria-modal="true" aria-label={tutorial.title}>
       {/* Oscurecimiento suave */}
       <div className="absolute inset-0 bg-slate-950/55 pointer-events-auto" onClick={onClose} />
 

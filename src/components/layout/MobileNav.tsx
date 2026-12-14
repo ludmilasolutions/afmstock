@@ -4,6 +4,7 @@ import { Home, PackagePlus, Truck, ArrowUpCircle, Grid } from 'lucide-react';
 
 interface MobileNavProps {
   activeSection: NavSection;
+  activeQuickAction?: 'prepare' | 'receive' | 'withdraw' | null;
   onNavigate: (section: NavSection) => void;
   onQuickPrepare?: () => void;
   onQuickReceive?: () => void;
@@ -16,6 +17,7 @@ interface MobileNavProps {
 
 export const MobileNav: React.FC<MobileNavProps> = ({
   activeSection,
+  activeQuickAction = null,
   onNavigate,
   onQuickPrepare,
   onQuickReceive,
@@ -23,7 +25,10 @@ export const MobileNav: React.FC<MobileNavProps> = ({
   pendingBoxesCount = 0,
   alertsCount = 0,
 }) => {
-  const isMoreActive = activeSection !== 'inicio' && activeSection !== 'logistica';
+  const isPrepareActive = activeQuickAction === 'prepare';
+  const isWithdrawActive = activeQuickAction === 'withdraw';
+  const isReceiveActive = activeQuickAction === 'receive' || (activeSection === 'logistica' && !isPrepareActive && !isWithdrawActive);
+  const isMoreActive = !isPrepareActive && !isWithdrawActive && activeSection !== 'inicio' && activeSection !== 'logistica';
 
   return (
     <nav aria-label="Navegación móvil" className="afm-mobile-nav md:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200 z-40 flex items-center justify-around py-1.5 px-2 shadow-lg">
@@ -31,7 +36,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({
         onClick={() => onNavigate('inicio')}
         aria-label="Ir a Inicio"
         className={`flex flex-col items-center justify-center flex-1 py-1 rounded-xl cursor-pointer ${
-          activeSection === 'inicio' ? 'text-indigo-600 font-bold' : 'text-slate-500'
+          !isPrepareActive && !isWithdrawActive && activeSection === 'inicio' ? 'text-indigo-600 font-bold' : 'text-slate-500'
         }`}
       >
         <Home className="w-5 h-5" />
@@ -41,7 +46,9 @@ export const MobileNav: React.FC<MobileNavProps> = ({
       <button
         onClick={() => (onQuickPrepare ? onQuickPrepare() : onNavigate('logistica'))}
         aria-label="Preparar caja"
-        className="flex flex-col items-center justify-center flex-1 py-1 rounded-xl text-slate-500 hover:text-indigo-600 cursor-pointer"
+        className={`flex flex-col items-center justify-center flex-1 py-1 rounded-xl cursor-pointer ${
+          isPrepareActive ? 'text-indigo-600 font-bold' : 'text-slate-500 hover:text-indigo-600'
+        }`}
       >
         <PackagePlus className="w-5 h-5" />
         <span className="text-[10px] mt-1 font-medium">Preparar</span>
@@ -51,7 +58,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({
         onClick={() => (onQuickReceive ? onQuickReceive() : onNavigate('logistica'))}
         aria-label="Recibir mercadería"
         className={`relative flex flex-col items-center justify-center flex-1 py-1 rounded-xl cursor-pointer ${
-          activeSection === 'logistica' ? 'text-indigo-600 font-bold' : 'text-slate-500'
+          isReceiveActive ? 'text-indigo-600 font-bold' : 'text-slate-500'
         }`}
       >
         <div className="relative">
@@ -68,7 +75,9 @@ export const MobileNav: React.FC<MobileNavProps> = ({
       <button
         onClick={() => (onQuickWithdraw ? onQuickWithdraw() : onNavigate('logistica'))}
         aria-label="Retirar mercadería"
-        className="flex flex-col items-center justify-center flex-1 py-1 rounded-xl text-slate-500 hover:text-rose-600 cursor-pointer"
+        className={`flex flex-col items-center justify-center flex-1 py-1 rounded-xl cursor-pointer ${
+          isWithdrawActive ? 'text-rose-600 font-bold' : 'text-slate-500 hover:text-rose-600'
+        }`}
       >
         <ArrowUpCircle className="w-5 h-5" />
         <span className="text-[10px] mt-1 font-medium">Retirar</span>

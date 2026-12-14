@@ -84,20 +84,17 @@ export const INTERACTIVE_TUTORIALS: InteractiveTutorial[] = [
     category: 'Logística',
     steps: [
       {
-        title: 'Entrá a Logística y Cajas',
-        body: 'Desde aquí preparás cajas en la ferretería antes de mandarlas al depósito.',
-        targetSection: 'logistica',
+        title: 'Preparás cajas antes de enviarlas',
+        body: 'Desde acá armás lo que vas a mandar desde la ferretería al depósito sin alterar todavía el inventario.',
+        highlightTip: 'Preparar o guardar una caja NO suma stock en el depósito.',
       },
       {
         title: 'Agregá uno o varios productos',
-        body: 'Tocá "Preparar caja", buscá cada producto (verificando su marca) y cargá la cantidad.',
-        targetSection: 'logistica',
-        highlightTip: 'Preparar una caja NO suma stock en el depósito.',
+        body: 'Buscá cada producto (verificando su marca), cargá la cantidad y sumalo a la caja.',
       },
       {
         title: 'Confirmá y obtené el código C-XXXXXX',
-        body: 'Al guardar, la caja recibe un código único (ej. C-000001). Podés editarla mientras siga pendiente.',
-        targetSection: 'logistica',
+        body: 'Al guardar, la caja recibe un código único (ej. C-000001). Recién al recibirla en el depósito sube el stock.',
       },
     ],
   },
@@ -297,8 +294,13 @@ export function markTutorialCompleted(tutorialId: string): string[] {
 }
 
 const AUTO_GUIDES_KEY = 'afm_auto_guides_seen_v1';
+const SESSION_RESET_AUTO_GUIDES = new Set(['preparar-caja', 'recibir-mercaderia']);
+const sessionAutoGuidesSeen = new Set<string>();
 
 export function hasSeenAutoGuide(tutorialId: string): boolean {
+  if (SESSION_RESET_AUTO_GUIDES.has(tutorialId)) {
+    return sessionAutoGuidesSeen.has(tutorialId);
+  }
   try {
     const raw = localStorage.getItem(AUTO_GUIDES_KEY);
     const list: string[] = raw ? JSON.parse(raw) : [];
@@ -309,6 +311,10 @@ export function hasSeenAutoGuide(tutorialId: string): boolean {
 }
 
 export function markAutoGuideSeen(tutorialId: string): void {
+  if (SESSION_RESET_AUTO_GUIDES.has(tutorialId)) {
+    sessionAutoGuidesSeen.add(tutorialId);
+    return;
+  }
   try {
     const raw = localStorage.getItem(AUTO_GUIDES_KEY);
     const list: string[] = raw ? JSON.parse(raw) : [];
@@ -321,6 +327,7 @@ export function markAutoGuideSeen(tutorialId: string): void {
 }
 
 export function resetAllAutoGuides(): void {
+  sessionAutoGuidesSeen.clear();
   try {
     localStorage.removeItem(AUTO_GUIDES_KEY);
     localStorage.removeItem('afm_welcome_seen_v1');

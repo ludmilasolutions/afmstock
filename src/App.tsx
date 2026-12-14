@@ -20,6 +20,8 @@ import { ProductHistoryModal } from '@/components/products/ProductHistoryModal';
 import { ProductDetailModal } from '@/components/products/ProductDetailModal';
 import { MovementFormModal } from '@/components/movements/MovementFormModal';
 import { RevertChoiceModal } from '@/components/movements/RevertChoiceModal';
+import { BoxFormModal } from '@/components/logistics/BoxFormModal';
+import { MultiWithdrawalModal } from '@/components/logistics/MultiWithdrawalModal';
 import { ConfirmModal } from '@/components/common/ConfirmModal';
 import { Spinner } from '@/components/common/Spinner';
 import { InteractiveTourOverlay } from '@/components/learning/InteractiveTourOverlay';
@@ -149,7 +151,8 @@ export const App: React.FC = () => {
 
   const [activeSection, setActiveSection] = useState<NavSection>('inicio');
   const [qrBoxCode, setQrBoxCode] = useState<string | null>(null);
-  const [logisticsQuickAction, setLogisticsQuickAction] = useState<{ type: 'prepare' | 'withdraw'; nonce: number } | null>(null);
+  const [quickPrepareOpen, setQuickPrepareOpen] = useState(false);
+  const [quickWithdrawOpen, setQuickWithdrawOpen] = useState(false);
   const [activeTutorial, setActiveTutorial] = useState<InteractiveTutorial | null>(null);
   const [practiceOpen, setPracticeOpen] = useState(false);
   const [completedTutorials, setCompletedTutorials] = useState<string[]>(() => getCompletedTutorials());
@@ -194,7 +197,6 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     window.scrollTo(0, 0);
-    if (activeSection !== 'logistica') setLogisticsQuickAction(null);
   }, [activeSection]);
 
   // Estado de conectividad
@@ -315,21 +317,21 @@ export const App: React.FC = () => {
   };
 
   const handleQuickPrepare = () => {
-    setActiveSection('logistica');
-    setLogisticsQuickAction({ type: 'prepare', nonce: Date.now() });
+    setQuickWithdrawOpen(false);
+    setQuickPrepareOpen(true);
     triggerAutoGuide('preparar-caja');
   };
 
   const handleQuickReceive = () => {
+    setQuickPrepareOpen(false);
+    setQuickWithdrawOpen(false);
     setActiveSection('logistica');
-    setLogisticsQuickAction(null);
     triggerAutoGuide('recibir-mercaderia');
   };
 
   const handleQuickWithdraw = () => {
-    setActiveSection('logistica');
-    setLogisticsQuickAction({ type: 'withdraw', nonce: Date.now() });
-    triggerAutoGuide('retirar-varios-productos');
+    setQuickPrepareOpen(false);
+    setQuickWithdrawOpen(true);
   };
 
   const handleQuickStockEntry = () => {
@@ -361,12 +363,14 @@ export const App: React.FC = () => {
       <Sidebar
         activeSection={activeSection}
         onNavigate={(s) => {
+          setQuickPrepareOpen(false);
+          setQuickWithdrawOpen(false);
           setActiveSection(s);
           if (s === 'productos') setFilterStockLevel('all');
         }}
         onQuickPrepare={handleQuickPrepare}
         onOpenPractice={() => setPracticeOpen(true)}
-        activeQuickAction={activeSection === 'logistica' ? logisticsQuickAction?.type ?? 'receive' : null}
+        activeQuickAction={quickPrepareOpen ? 'prepare' : quickWithdrawOpen ? 'withdraw' : activeSection === 'logistica' ? 'receive' : null}
         onQuickReceive={handleQuickReceive}
         onQuickWithdraw={handleQuickWithdraw}
         pendingBoxesCount={pendingBoxesCount}
@@ -426,7 +430,6 @@ export const App: React.FC = () => {
                   onNavigate={(s) => {
                     setActiveSection(s);
                     if (s === 'productos') setFilterStockLevel('all');
-                    if (s === 'logistica') setLogisticsQuickAction(null);
                   }}
                   onOpenPractice={() => setPracticeOpen(true)}
                   lowStockCount={lowStockCount}
@@ -457,7 +460,6 @@ export const App: React.FC = () => {
                   withdrawals={withdrawals}
                   initialBoxCode={qrBoxCode}
                   onClearInitialBoxCode={() => setQrBoxCode(null)}
-                  quickAction={logisticsQuickAction}
                   onCreateBox={createBox}
                   onUpdateBox={updateBoxItems}
                   onTransitionBox={transitionBoxStatus}
@@ -568,7 +570,10 @@ export const App: React.FC = () => {
       {/* Navegación inferior móvil */}
       <MobileNav
         activeSection={activeSection}
+        activeQuickAction={quickPrepareOpen ? 'prepare' : quickWithdrawOpen ? 'withdraw' : activeSection === 'logistica' ? 'receive' : null}
         onNavigate={(s) => {
+          setQuickPrepareOpen(false);
+          setQuickWithdrawOpen(false);
           setActiveSection(s);
           if (s === 'productos') setFilterStockLevel('all');
         }}
@@ -665,6 +670,23 @@ export const App: React.FC = () => {
           showToast('¡Tutorial completado! Podés repetirlo cuando quieras.', 'success');
         }}
         onClose={() => setActiveTutorial(null)}
+      />
+
+      {/* Preparar Caja y Retiro Múltiple disponibles sin cambiar de pantalla */}
+      <BoxFormModal
+        isOpen={quickPrepareOpen}
+        onClose={() => setQuickPrepareOpen(false)}
+        products={activeProducts}
+        boxToEdit={null}
+        onCreateBox={createBox}
+        onUpdateBox={updateBoxItems}
+      />
+
+      <MultiWithdrawalModal
+        isOpen={quickWithdrawOpen}
+        onClose={() => setQuickWithdrawOpen(false)}
+        products={activeProducts}
+        onConfirmWithdrawal={confirmMultiWithdrawal}
       />
 
       {/* Modo Práctica Seguro 100% aislado */}

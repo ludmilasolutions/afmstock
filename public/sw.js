@@ -1,5 +1,5 @@
 // AFM STOCK - Safe Shell Service Worker
-const CACHE_NAME = 'afmstock-shell-v29';
+const CACHE_NAME = 'afmstock-shell-v30';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
