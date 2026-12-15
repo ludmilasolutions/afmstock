@@ -13,6 +13,13 @@ interface ToastContextType {
   showToast: (message: string, type?: ToastType, duration?: number) => void;
 }
 
+const DEFAULT_DURATIONS: Record<ToastType, number> = {
+  success: 3500,
+  info: 4500,
+  warning: 6500,
+  error: 0, // Persistente hasta que el usuario lo cierre o resuelva
+};
+
 const ToastContext = createContext<ToastContextType | undefined>(undefined);
 
 export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -22,46 +29,58 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const showToast = useCallback((message: string, type: ToastType = 'success', duration = 3500) => {
-    const id = `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
-    setToasts((prev) => [...prev, { id, message, type }]);
+  const showToast = useCallback(
+    (message: string, type: ToastType = 'success', duration?: number) => {
+      const id = `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+      setToasts((prev) => [...prev.slice(-3), { id, message, type }]);
 
-    setTimeout(() => {
-      removeToast(id);
-    }, duration);
-  }, [removeToast]);
+      const effectiveDuration = duration !== undefined ? duration : DEFAULT_DURATIONS[type];
+      if (effectiveDuration > 0) {
+        setTimeout(() => {
+          removeToast(id);
+        }, effectiveDuration);
+      }
+    },
+    [removeToast]
+  );
 
   const icons = {
     success: <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0" />,
-    error: <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0" />,
+    error: <AlertCircle className="w-5 h-5 text-rose-600 flex-shrink-0" />,
     warning: <AlertTriangle className="w-5 h-5 text-amber-600 flex-shrink-0" />,
     info: <Info className="w-5 h-5 text-indigo-600 flex-shrink-0" />,
   };
 
   const borderClasses = {
-    success: 'border-l-4 border-l-emerald-500 bg-white text-slate-800 shadow-md',
-    error: 'border-l-4 border-l-red-500 bg-white text-slate-800 shadow-md',
-    warning: 'border-l-4 border-l-amber-500 bg-white text-slate-800 shadow-md',
-    info: 'border-l-4 border-l-indigo-500 bg-white text-slate-800 shadow-md',
+    success: 'border-l-4 border-l-emerald-500 bg-white text-slate-800 shadow-lg',
+    error: 'border-l-4 border-l-rose-600 bg-white text-slate-900 shadow-xl ring-1 ring-rose-200',
+    warning: 'border-l-4 border-l-amber-500 bg-white text-slate-800 shadow-lg',
+    info: 'border-l-4 border-l-indigo-500 bg-white text-slate-800 shadow-lg',
   };
 
   return (
     <ToastContext.Provider value={{ showToast }}>
       {children}
-      {/* Toast container flotante */}
-      <div aria-live="polite" className="fixed top-4 right-0 z-[80] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-3">
+      {/* Posicionado abajo a la derecha (encima de MobileNav en móvil) para nunca tapar botones superiores */}
+      <div
+        aria-live="polite"
+        className="fixed bottom-20 md:bottom-5 right-0 z-[80] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-3"
+      >
         {toasts.map((toast) => (
           <div
             key={toast.id}
-            className={`pointer-events-auto flex items-center justify-between p-3.5 rounded-xl border border-slate-200 transition-all transform animate-in fade-in slide-in-from-top-2 ${borderClasses[toast.type]}`}
+            role={toast.type === 'error' ? 'alert' : 'status'}
+            className={`pointer-events-auto flex items-start justify-between gap-2 p-3.5 rounded-2xl border border-slate-200 transition-all transform animate-in fade-in slide-in-from-bottom-2 ${borderClasses[toast.type]}`}
           >
-            <div className="flex items-center gap-3 pr-2">
-              {icons[toast.type]}
-              <span className="text-sm font-medium [overflow-wrap:anywhere]">{toast.message}</span>
+            <div className="flex items-start gap-2.5 pr-1 min-w-0">
+              <span className="mt-0.5">{icons[toast.type]}</span>
+              <span className="text-sm font-medium leading-snug [overflow-wrap:anywhere]">{toast.message}</span>
             </div>
             <button
+              type="button"
               onClick={() => removeToast(toast.id)}
-              className="p-1 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-slate-700 transition-colors"
+              aria-label="Cerrar notificación"
+              className="grid h-9 w-9 place-items-center shrink-0 hover:bg-slate-100 rounded-xl text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -79,4 +98,3 @@ export const useToast = () => {
   }
   return context;
 };
-

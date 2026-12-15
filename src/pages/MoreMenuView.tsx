@@ -40,8 +40,8 @@ export const MoreMenuView: React.FC<MoreMenuViewProps> = ({
       items: [
         { id: 'productos', label: 'Inventario completo', desc: 'Todos los productos, filtros por marca y exportación CSV', icon: <Boxes className="w-5 h-5 text-indigo-600" />, badge: lowStockCount || undefined },
         { id: 'sectores', label: 'Sectores (3)', desc: 'Ubicación física en Sector 1, 2 y 3', icon: <MapPin className="w-5 h-5 text-indigo-600" /> },
-        { id: 'duplicados', label: 'Duplicados', desc: 'Detectar y unificar artículos repetidos', icon: <GitMerge className="w-5 h-5 text-indigo-600" /> },
-        { id: 'calidad', label: 'Centro de calidad', desc: 'Revisar códigos repetidos y datos faltantes', icon: <ShieldCheck className="w-5 h-5 text-indigo-600" /> },
+        { id: 'duplicados', label: 'Unir productos duplicados', desc: 'Detectar y unir artículos repetidos sin perder historial', icon: <GitMerge className="w-5 h-5 text-indigo-600" /> },
+        { id: 'calidad', label: 'Revisar problemas del inventario', desc: 'Revisar códigos repetidos y datos faltantes', icon: <ShieldCheck className="w-5 h-5 text-indigo-600" /> },
       ],
     },
     {
@@ -49,7 +49,7 @@ export const MoreMenuView: React.FC<MoreMenuViewProps> = ({
       items: [
         { id: 'movimientos', label: 'Movimientos e historial', desc: 'Entradas, salidas, ajustes y reversiones', icon: <ArrowLeftRight className="w-5 h-5 text-emerald-600" /> },
         { id: 'logistica', label: 'Traslados e historial logístico', desc: 'Todas las cajas, traslados y retiros múltiples', icon: <Truck className="w-5 h-5 text-emerald-600" /> },
-        { id: 'conteos', label: 'Conteo físico y conciliación', desc: 'Sesiones de conteo ciego y ajuste auditable', icon: <ClipboardCheck className="w-5 h-5 text-emerald-600" /> },
+        { id: 'conteos', label: 'Conteo físico y diferencias', desc: 'Contar sin ver el stock registrado y corregir diferencias', icon: <ClipboardCheck className="w-5 h-5 text-emerald-600" /> },
         { id: 'alertas', label: 'Alertas operativas', desc: 'Pendientes de stock, cajas y conteos', icon: <Bell className="w-5 h-5 text-rose-600" />, badge: alertsCount || undefined },
         { id: 'estadisticas', label: 'Estadísticas y reportes', desc: 'Métricas por período y exportación CSV', icon: <BarChart3 className="w-5 h-5 text-indigo-600" /> },
       ],
@@ -67,8 +67,7 @@ export const MoreMenuView: React.FC<MoreMenuViewProps> = ({
     <div className="space-y-6">
       <div className="afm-module-head">
         <div className="min-w-0">
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900">Más herramientas</h1>
-          <p className="text-sm text-slate-600 mt-0.5">
+          <p className="text-sm text-slate-600 !mt-0">
             Todas las funciones avanzadas de inventario, control y aprendizaje organizadas en un solo lugar.
           </p>
         </div>

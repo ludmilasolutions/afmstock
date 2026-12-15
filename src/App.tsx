@@ -22,6 +22,8 @@ import { MovementFormModal } from '@/components/movements/MovementFormModal';
 import { RevertChoiceModal } from '@/components/movements/RevertChoiceModal';
 import { BoxFormModal } from '@/components/logistics/BoxFormModal';
 import { MultiWithdrawalModal } from '@/components/logistics/MultiWithdrawalModal';
+import { ThermalReceiptModal } from '@/components/logistics/ThermalReceiptModal';
+import type { CajaLogistica } from '@/types/logistics';
 import { ConfirmModal } from '@/components/common/ConfirmModal';
 import { Spinner } from '@/components/common/Spinner';
 import { InteractiveTourOverlay } from '@/components/learning/InteractiveTourOverlay';
@@ -92,6 +94,7 @@ export const App: React.FC = () => {
     hasMore: hasMoreMovements,
     loadingMore: loadingMoreMovements,
     loadMoreMovements,
+    refreshMovements,
     addMovement,
     revertMovement,
   } = useMovimientos();
@@ -153,6 +156,7 @@ export const App: React.FC = () => {
   const [qrBoxCode, setQrBoxCode] = useState<string | null>(null);
   const [quickPrepareOpen, setQuickPrepareOpen] = useState(false);
   const [quickWithdrawOpen, setQuickWithdrawOpen] = useState(false);
+  const [createdBoxToPrint, setCreatedBoxToPrint] = useState<CajaLogistica | null>(null);
   const [activeTutorial, setActiveTutorial] = useState<InteractiveTutorial | null>(null);
   const [practiceOpen, setPracticeOpen] = useState(false);
   const [completedTutorials, setCompletedTutorials] = useState<string[]>(() => getCompletedTutorials());
@@ -299,6 +303,7 @@ export const App: React.FC = () => {
       showToast('Producto actualizado correctamente', 'success');
     } else {
       await addProduct(data);
+      refreshMovements().catch(() => {});
       showToast('Producto creado con éxito', 'success');
     }
   };
@@ -336,7 +341,6 @@ export const App: React.FC = () => {
 
   const handleQuickStockEntry = () => {
     handleOpenNewMovement('entrada', null, true);
-    triggerAutoGuide('ingreso-rapido');
   };
 
   const sectionTitles: Record<NavSection, string> = {
@@ -344,11 +348,11 @@ export const App: React.FC = () => {
     mas: 'Más herramientas',
     productos: 'Existencias e Inventario',
     sectores: 'Sectores del Depósito',
-    duplicados: 'Centro de Productos Duplicados',
-    calidad: 'Calidad del Inventario',
+    duplicados: 'Unir Productos Duplicados',
+    calidad: 'Revisar Problemas del Inventario',
     logistica: 'Logística de Cajas y Retiros',
     movimientos: 'Historial de Movimientos',
-    conteos: 'Conteo Físico y Conciliación',
+    conteos: 'Conteo Físico y Diferencias',
     alertas: 'Alertas Operativas',
     estadisticas: 'Estadísticas y Reportes',
     notas: 'Recordatorios y Notas Rápidas',
@@ -465,8 +469,16 @@ export const App: React.FC = () => {
                   onTransitionBox={transitionBoxStatus}
                   onPrintRequest={recordBoxPrintRequest}
                   onCreateTransfer={createTransfer}
-                  onReceiveBox={receiveBoxItems}
-                  onConfirmWithdrawal={confirmMultiWithdrawal}
+                  onReceiveBox={async (params) => {
+                    const res = await receiveBoxItems(params);
+                    refreshMovements().catch(() => {});
+                    return res;
+                  }}
+                  onConfirmWithdrawal={async (params) => {
+                    const res = await confirmMultiWithdrawal(params);
+                    refreshMovements().catch(() => {});
+                    return res;
+                  }}
                 />
               )}
 
@@ -499,7 +511,11 @@ export const App: React.FC = () => {
                     await createDraft(t);
                   }}
                   onDeleteDraft={removeDraft}
-                  onProcessDraft={processDraft}
+                  onProcessDraft={async (params) => {
+                    const res = await processDraft(params);
+                    refreshMovements().catch(() => {});
+                    return res;
+                  }}
                 />
               )}
 
@@ -509,6 +525,7 @@ export const App: React.FC = () => {
                   movements={movements}
                   onMergeProducts={async (params) => {
                     await mergeProducts(params);
+                    refreshMovements().catch(() => {});
                   }}
                 />
               )}
@@ -532,6 +549,9 @@ export const App: React.FC = () => {
                   movements={movements}
                   counts={physicalCounts}
                   config={depositoConfig}
+                  onMovementCreated={() => {
+                    refreshMovements().catch(() => {});
+                  }}
                 />
               )}
 
@@ -601,7 +621,10 @@ export const App: React.FC = () => {
         isOpen={adjustModalOpen}
         onClose={() => setAdjustModalOpen(false)}
         product={productToAdjust}
-        onAdjust={adjustStock}
+        onAdjust={async (productId, newStock, motivo) => {
+          await adjustStock(productId, newStock, motivo);
+          refreshMovements().catch(() => {});
+        }}
       />
 
       <ProductDetailModal
@@ -680,13 +703,26 @@ export const App: React.FC = () => {
         boxToEdit={null}
         onCreateBox={createBox}
         onUpdateBox={updateBoxItems}
+        onPrintCreatedBox={(box) => setCreatedBoxToPrint(box)}
+        onViewBoxes={() => setActiveSection('logistica')}
+      />
+
+      <ThermalReceiptModal
+        isOpen={Boolean(createdBoxToPrint)}
+        onClose={() => setCreatedBoxToPrint(null)}
+        box={createdBoxToPrint}
+        onPrintRequested={recordBoxPrintRequest}
       />
 
       <MultiWithdrawalModal
         isOpen={quickWithdrawOpen}
         onClose={() => setQuickWithdrawOpen(false)}
         products={activeProducts}
-        onConfirmWithdrawal={confirmMultiWithdrawal}
+        onConfirmWithdrawal={async (params) => {
+          const res = await confirmMultiWithdrawal(params);
+          refreshMovements().catch(() => {});
+          return res;
+        }}
       />
 
       {/* Modo Práctica Seguro 100% aislado */}

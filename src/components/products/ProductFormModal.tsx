@@ -200,7 +200,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
 
           <div>
             <Input
-              label="Código / SKU"
+              label="Código de producto"
               value={formData.codigo}
               onChange={(e) => setFormData({ ...formData, codigo: e.target.value })}
               placeholder="Auto-generado si queda vacío"

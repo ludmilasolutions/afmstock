@@ -87,6 +87,10 @@ export const BoxReceiveModal: React.FC<BoxReceiveModalProps> = ({
 
   const selectedCount = actionableItems.filter((it) => getItemReceiveQty(it) > 0).length;
   const totalUnitsToReceive = actionableItems.reduce((acc, it) => acc + getItemReceiveQty(it), 0);
+  const remainingPendingCount = actionableItems.filter((it) => getItemReceiveQty(it) < it.pendiente).length;
+  const diffRegisteredCount = actionableItems.filter(
+    (it) => selectedIds[it.productoId] && diffModeIds[it.productoId] && getItemReceiveQty(it) !== it.pendiente
+  ).length;
 
   const handleConfirm = async () => {
     const parsed: Record<string, number> = {};
@@ -198,16 +202,28 @@ export const BoxReceiveModal: React.FC<BoxReceiveModalProps> = ({
                         ) : (
                           <span className="text-slate-600">Sin marca</span>
                         )}
-                        {it.productoCodigo && <span> · {it.productoCodigo}</span>}
-                        <br />Esperado: <strong>{it.esperada}</strong> · Pendiente:{' '}
-                        <strong className={isDone ? 'text-emerald-700' : 'text-amber-700'}>{it.pendiente}</strong>
+                        {it.productoCodigo && <span> · <span className="font-mono">{it.productoCodigo}</span></span>}
+                        <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
+                          <span className="text-slate-500">Esperado: <strong className="text-slate-700">{it.esperada}</strong></span>
+                          {it.recibida > 0 && (
+                            <span className="text-slate-500">Recibido antes: <strong className="text-slate-700">{it.recibida}</strong></span>
+                          )}
+                          <span className={isDone ? 'text-emerald-700 font-semibold' : 'text-amber-800 font-semibold'}>
+                            Pendiente: <strong>{it.pendiente}</strong>
+                          </span>
+                        </span>
                       </span>
                     </span>
                   </span>
 
                   {!isDone && (
-                    <span className="text-base font-black font-mono text-emerald-700 shrink-0">
-                      {isChecked ? `+${getItemReceiveQty(it)}` : `${it.pendiente}`}
+                    <span className="text-right shrink-0">
+                      <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                        {isChecked ? 'Recibir ahora' : 'Pendiente'}
+                      </span>
+                      <span className={`text-base font-black font-mono ${isChecked ? 'text-emerald-700' : 'text-slate-700'}`}>
+                        {isChecked ? `+${getItemReceiveQty(it)}` : `${it.pendiente}`}
+                      </span>
                     </span>
                   )}
                 </button>
@@ -261,9 +277,18 @@ export const BoxReceiveModal: React.FC<BoxReceiveModalProps> = ({
 
         {/* Botón fijo inferior con resumen */}
         <div className="pt-3 border-t border-slate-200 flex flex-col gap-2 sticky bottom-0 bg-white">
-          <div role="status" className="text-center text-sm font-semibold text-slate-700">
-            {selectedCount} producto{selectedCount === 1 ? '' : 's'} ·{' '}
-            <strong className="text-emerald-700">+{totalUnitsToReceive} unidades</strong> al depósito
+          <div role="status" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs sm:text-sm font-semibold text-slate-700">
+            <span>{selectedCount} seleccionado{selectedCount === 1 ? '' : 's'}</span>
+            <span>·</span>
+            <strong className="text-emerald-700">+{totalUnitsToReceive} unidad{totalUnitsToReceive === 1 ? '' : 'es'}</strong>
+            <span>·</span>
+            <span className="text-amber-800">{remainingPendingCount} pendiente{remainingPendingCount === 1 ? '' : 's'}</span>
+            {diffRegisteredCount > 0 && (
+              <>
+                <span>·</span>
+                <span className="text-indigo-700">{diffRegisteredCount} con diferencia</span>
+              </>
+            )}
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
             <Button variant="ghost" onClick={onClose} disabled={loading}>
@@ -274,10 +299,12 @@ export const BoxReceiveModal: React.FC<BoxReceiveModalProps> = ({
               className="min-w-0 flex-1 !bg-emerald-700 hover:!bg-emerald-800"
               onClick={handleConfirm}
               loading={loading}
-              disabled={selectedCount === 0}
+              disabled={selectedCount === 0 || totalUnitsToReceive <= 0}
               icon={<PackageCheck className="w-4 h-4" />}
             >
-              Confirmar Recepción
+              {totalUnitsToReceive > 0
+                ? `Confirmar ingreso de ${totalUnitsToReceive} unidad${totalUnitsToReceive === 1 ? '' : 'es'}`
+                : 'Seleccioná productos para confirmar'}
             </Button>
           </div>
         </div>

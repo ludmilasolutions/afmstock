@@ -241,3 +241,14 @@ Branch: main at f98f3af
   - `npm run build`: `tsc -b && vite build` OK.
   - `git diff --check`: sin errores de formato ni marcadores de conflicto.
 - **Integración y publicación:** Integrado en `main`, etiquetado `v4.1.0` y publicado en Netlify (`https://afmstockcarnevale.netlify.app`).
+
+
+---
+
+## Cierre v4.2.0 — Productividad, Usabilidad y Seguridad Operativa (2026-12-14)
+
+- **Rama / Integración:** `feature/ux-productivity-v42` → `main`, tag `v4.2.0` (punto de recuperación: `checkpoint/pre-v42-20261214`).
+- **Respaldo Supabase verificado:** `D:\stockafm-backups\supabase-afm-stock-2026-12-15T01-12-52-650Z` (551 productos, 1347 movimientos, 1073 historial_ediciones, 3 cajas, 2 retiros, 13 cuarentena).
+- **Cambios principales:** UX-01 a UX-12 (confirmación modal para cancelar cajas, `historial_ediciones` leyendo desde Supabase con estados de carga/error/vacío, refresco inmediato de `MovementsView` tras mutaciones, preparación de cajas 2 columnas con `+1`/Enter y vista post-creación, inventario móvil compacto con panel desplegable de filtros avanzados, recepción física con `Recibido antes` y botón `Confirmar ingreso de N unidades`, `Sumar stock ahora` con stock resultante estimado y sin tutorial superpuesto, retiro múltiple 2 columnas, movimientos diferenciados con stock anterior→posterior, eliminación de H1 redundantes, persistencia por dispositivo de guías y toasts reubicados abajo a la derecha con errores persistentes).
+- **Validación:** `tsc --noEmit` (0 errores), Vitest `24/24` archivos (`96/96` tests), `test:pglite` PASS, `vite build` OK, Playwright `320`–`1920` px (`0` overflows, `0` pageErrors), PWA `afmstock-shell-v31`.
+- **Reporte final:** `UX_V42_FINAL_REPORT.md`.

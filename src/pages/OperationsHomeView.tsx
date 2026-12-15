@@ -167,7 +167,7 @@ export const OperationsHomeView: React.FC<OperationsHomeViewProps> = ({
           </button>
           <button onClick={() => setShowStockEntryPrompt(true)} className="afm-operation-card stock-entry">
             <span className="afm-operation-icon"><ArrowDownCircle /></span>
-            <span className="afm-operation-copy"><strong>Sumar stock ahora</strong><span>Para mercadería que ya está en el depósito.</span><small>Actualiza el stock inmediatamente.</small></span>
+            <span className="afm-operation-copy"><strong>Sumar stock ahora</strong><span>Registrá mercadería que ya está físicamente en el depósito.</span><small>Actualiza el stock inmediatamente.</small></span>
             <ArrowRight className="afm-operation-arrow" />
           </button>
         </div>

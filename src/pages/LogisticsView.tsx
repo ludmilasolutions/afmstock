@@ -72,6 +72,9 @@ export const LogisticsView: React.FC<LogisticsViewProps> = ({
   const [boxToEdit, setBoxToEdit] = useState<CajaLogistica | null>(null);
   const [boxToReceive, setBoxToReceive] = useState<CajaLogistica | null>(null);
   const [boxToPrint, setBoxToPrint] = useState<CajaLogistica | null>(null);
+  const [boxToCancel, setBoxToCancel] = useState<CajaLogistica | null>(null);
+  const [cancelLoading, setCancelLoading] = useState(false);
+  const cancelInFlight = useRef(false);
   const [withdrawModalOpen, setWithdrawModalOpen] = useState(false);
 
   // Abrir directamente Preparar Caja o Retiro Múltiple cuando se solicita desde Sidebar / Inicio
@@ -382,14 +385,7 @@ export const LogisticsView: React.FC<LogisticsViewProps> = ({
                               variant="ghost"
                               className="!text-rose-700 hover:!bg-rose-50"
                               size="sm"
-                              onClick={async () => {
-                                try {
-                                  await onTransitionBox(box.id, 'cancelada', 'Cancelada desde logística');
-                                  showToast(`Caja ${box.codigo} cancelada`, 'info');
-                                } catch (err: any) {
-                                  showToast(err.message || 'No se pudo cancelar', 'error');
-                                }
-                              }}
+                              onClick={() => setBoxToCancel(box)}
                               icon={<Ban className="w-3.5 h-3.5 text-rose-600" />}
                             >
                               Cancelar
@@ -469,6 +465,7 @@ export const LogisticsView: React.FC<LogisticsViewProps> = ({
         boxToEdit={boxToEdit}
         onCreateBox={onCreateBox}
         onUpdateBox={onUpdateBox}
+        onPrintCreatedBox={(box) => setBoxToPrint(box)}
       />
 
       <BoxReceiveModal
@@ -491,6 +488,75 @@ export const LogisticsView: React.FC<LogisticsViewProps> = ({
         products={products}
         onConfirmWithdrawal={onConfirmWithdrawal}
       />
+
+      <Modal
+        isOpen={Boolean(boxToCancel)}
+        onClose={() => {
+          if (!cancelInFlight.current) setBoxToCancel(null);
+        }}
+        title="¿Querés cancelar esta caja?"
+        maxWidth="sm"
+      >
+        {boxToCancel && (
+          <div className="space-y-4">
+            <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-3.5 space-y-2 text-sm">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-base font-black text-slate-900">{boxToCancel.codigo}</span>
+                {statusBadge(boxToCancel.estado)}
+              </div>
+              <div className="grid grid-cols-2 gap-2 pt-1 text-xs text-slate-700">
+                <div className="rounded-xl bg-white/80 px-2.5 py-2 border border-rose-100">
+                  <span className="block text-slate-500">Productos</span>
+                  <strong className="text-sm font-bold text-slate-900">{boxToCancel.items.length}</strong>
+                </div>
+                <div className="rounded-xl bg-white/80 px-2.5 py-2 border border-rose-100">
+                  <span className="block text-slate-500">Unidades totales</span>
+                  <strong className="text-sm font-bold text-slate-900">
+                    {boxToCancel.items.reduce((acc, it) => acc + (Number(it.cantidadEsperada) || 0), 0)}
+                  </strong>
+                </div>
+              </div>
+            </div>
+
+            <p className="text-sm text-slate-700 leading-relaxed">
+              Se quitará de las operaciones pendientes y quedará registrada en el historial.
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+              <Button
+                variant="secondary"
+                disabled={cancelLoading}
+                onClick={() => setBoxToCancel(null)}
+              >
+                Volver
+              </Button>
+              <Button
+                variant="danger"
+                loading={cancelLoading}
+                disabled={cancelLoading}
+                icon={<Ban className="w-4 h-4" />}
+                onClick={async () => {
+                  if (cancelInFlight.current || !boxToCancel) return;
+                  cancelInFlight.current = true;
+                  setCancelLoading(true);
+                  try {
+                    await onTransitionBox(boxToCancel.id, 'cancelada', 'Cancelada desde logística');
+                    showToast(`Caja ${boxToCancel.codigo} cancelada`, 'info');
+                    setBoxToCancel(null);
+                  } catch (err: any) {
+                    showToast(err.message || 'No se pudo cancelar la caja', 'error');
+                  } finally {
+                    cancelInFlight.current = false;
+                    setCancelLoading(false);
+                  }
+                }}
+              >
+                Cancelar caja
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       <Modal isOpen={scannerOpen} onClose={() => setScannerOpen(false)} title="Escanear Código QR de Caja" maxWidth="sm">
         <div className="flex flex-col gap-3 items-center">

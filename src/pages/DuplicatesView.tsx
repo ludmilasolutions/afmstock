@@ -85,9 +85,9 @@ export const DuplicatesView: React.FC<DuplicatesViewProps> = ({
             <Sparkles className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <h1 className="text-lg font-bold text-slate-900">Centro de Productos Duplicados</h1>
+            <h2 className="text-base font-bold text-slate-900">Unir productos duplicados</h2>
             <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
-              Revisá posibles artículos repetidos lado a lado. Nada se fusiona automáticamente: vos elegís qué conservar y confirmás el stock físico real.
+              Revisá posibles artículos repetidos lado a lado. Nada se une automáticamente: vos elegís qué conservar y confirmás el stock físico real.
             </p>
           </div>
         </div>
@@ -152,7 +152,7 @@ export const DuplicatesView: React.FC<DuplicatesViewProps> = ({
                       onClick={() => setPairToMerge([a, b])}
                       icon={<GitMerge className="w-3.5 h-3.5" />}
                     >
-                      Unificar...
+                      Unir productos...
                     </Button>
                   </div>
                 </div>

@@ -95,10 +95,7 @@ describe('App quick actions and per-load interactive guides', () => {
     resetAllAutoGuides();
   });
 
-  it('abre Preparar caja con su guía interactiva sin cambiar el fondo a Recibir mercadería', async () => {
-    // Simular que el usuario ya vio ambas guías en visitas anteriores
-    localStorage.setItem('afm_auto_guides_seen_v1', JSON.stringify(['preparar-caja', 'recibir-mercaderia']));
-
+  it('abre Preparar caja con su guía interactiva en primera utilización sin cambiar el fondo a Recibir mercadería', async () => {
     render(
       <ToastProvider>
         <App />

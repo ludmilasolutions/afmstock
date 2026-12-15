@@ -264,23 +264,59 @@ export const MovementFormModal: React.FC<MovementFormModalProps> = ({
           )}
         </div>
 
-        {/* Indicador de producto seleccionado */}
-        {selectedProduct && (
-          <div className="bg-indigo-50 p-3 rounded-2xl border border-indigo-100 flex flex-wrap gap-2 items-center justify-between text-xs">
-            <div>
-              <strong className="block text-sm text-slate-900">{selectedProduct.nombre}</strong>
-              <span className="text-slate-600 font-medium block">
-                {selectedProduct.marca?.trim() ? `Marca: ${selectedProduct.marca} · ` : 'Sin marca · '}Stock Disponible:
-              </span>
-              <strong className="text-sm font-mono text-slate-900">
-                {selectedProduct.cantidad ?? 0} unidades
-              </strong>
+        {/* Indicador de producto seleccionado y stock resultante estimado */}
+        {selectedProduct && (() => {
+          const currentStock = selectedProduct.cantidad ?? 0;
+          const qtyNum = parseInt(cantidad, 10);
+          const hasValidQty = Boolean(cantidad.trim() && !isNaN(qtyNum) && qtyNum > 0);
+          const estimatedStock = hasValidQty
+            ? tipo === 'entrada'
+              ? currentStock + qtyNum
+              : currentStock - qtyNum
+            : null;
+          return (
+            <div className="bg-indigo-50/90 p-3.5 rounded-2xl border border-indigo-200/80 space-y-2 text-xs">
+              <div className="flex flex-wrap gap-2 items-start justify-between">
+                <div className="min-w-0 [overflow-wrap:anywhere]">
+                  <strong className="block text-sm text-slate-900">{selectedProduct.nombre}</strong>
+                  <span className="text-slate-600 font-medium block mt-0.5">
+                    {selectedProduct.marca?.trim() ? `Marca: ${selectedProduct.marca}` : 'Sin marca'}
+                    {selectedProduct.codigo ? ` · ${selectedProduct.codigo}` : ''}
+                  </span>
+                </div>
+                <div className="text-right shrink-0">
+                  <span className="text-[11px] text-slate-500 block">Stock actual</span>
+                  <strong className="text-base font-mono text-slate-900">{currentStock} u.</strong>
+                </div>
+              </div>
+
+              {estimatedStock !== null && (
+                <div className={`rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 border ${
+                  estimatedStock < 0
+                    ? 'bg-rose-50 border-rose-200 text-rose-800'
+                    : tipo === 'entrada'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                    : 'bg-amber-50 border-amber-200 text-amber-950'
+                }`}>
+                  <span className="font-semibold">
+                    {tipo === 'entrada' ? `Ingreso: +${qtyNum} u.` : `Retiro: −${qtyNum} u.`}
+                  </span>
+                  <span className="font-mono font-bold">
+                    Stock resultante estimado: {estimatedStock} u.
+                  </span>
+                </div>
+              )}
+
+              <p className="text-[11px] text-slate-500">
+                El stock definitivo será confirmado por el servidor al guardar la operación.
+              </p>
+
+              {tipo === 'salida' && currentStock <= 0 && (
+                <span className="text-rose-700 font-bold block">Sin existencias disponibles para despachar</span>
+              )}
             </div>
-            {tipo === 'salida' && (selectedProduct.cantidad ?? 0) <= 0 && (
-              <span className="text-rose-600 font-bold">Sin existencias para despachar</span>
-            )}
-          </div>
-        )}
+          );
+        })()}
 
         {/* Cantidad y Nota */}
         <div className="grid grid-cols-1 sm:grid-cols-[7rem_1fr] items-end gap-3">

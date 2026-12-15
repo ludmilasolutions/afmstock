@@ -124,12 +124,9 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({
     <div className="space-y-6">
       <div className="afm-module-head">
         <div className="min-w-0">
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 flex items-center gap-2">
-            <BarChart3 className="w-6 h-6 text-indigo-600 shrink-0" />
-            <span>Estadísticas y Reportes del Depósito</span>
-          </h1>
-          <p className="text-sm text-slate-600 mt-1">
-            Métricas operativas basadas exclusivamente en el inventario físico y movimientos registrados.
+          <p className="text-sm text-slate-600 !mt-0 flex items-center gap-2">
+            <BarChart3 className="w-4 h-4 text-indigo-600 shrink-0" />
+            <span>Métricas operativas basadas exclusivamente en el inventario físico y movimientos registrados.</span>
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">

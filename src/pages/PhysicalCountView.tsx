@@ -12,6 +12,7 @@ interface PhysicalCountViewProps {
   movements: Movimiento[];
   counts: ConteoFisico[];
   config: DepositoConfig;
+  onMovementCreated?: () => void;
 }
 
 function toMs(ts: any): number {
@@ -22,7 +23,7 @@ function toMs(ts: any): number {
   return 0;
 }
 
-export const PhysicalCountView: React.FC<PhysicalCountViewProps> = ({ products, movements, counts, config }) => {
+export const PhysicalCountView: React.FC<PhysicalCountViewProps> = ({ products, movements, counts, config, onMovementCreated }) => {
   const { user } = useAuth();
   const { showToast } = useToast();
 
@@ -133,7 +134,8 @@ export const PhysicalCountView: React.FC<PhysicalCountViewProps> = ({ products, 
       setLocalItems((prev) =>
         prev.map((it) => (it.productoId === item.productoId ? { ...it, conciliado: true } : it))
       );
-      showToast(`Stock de "${item.productoNombre}" conciliado atómicamente.`, 'success');
+      onMovementCreated?.();
+      showToast(`Diferencia de "${item.productoNombre}" corregida correctamente.`, 'success');
     } catch (err: any) {
       showToast(err.message || 'No se pudo conciliar el producto.', 'error');
     } finally {
@@ -157,11 +159,7 @@ export const PhysicalCountView: React.FC<PhysicalCountViewProps> = ({ products, 
     <div className="space-y-4 sm:space-y-5 [overflow-wrap:anywhere]">
       <div className="afm-module-head">
         <div>
-          <h1>
-            <ClipboardCheck aria-hidden="true" />
-            Conteo físico y conciliación
-          </h1>
-          <p>Contar y guardar el avance no modifica el stock. Al conciliar se ajusta la cantidad del producto.</p>
+          <p className="!mt-0">Contar y guardar el avance no modifica el stock. Al corregir diferencias se ajusta la cantidad con registro auditable.</p>
         </div>
         <button
           onClick={() => {
@@ -245,7 +243,7 @@ export const PhysicalCountView: React.FC<PhysicalCountViewProps> = ({ products, 
                 />
                 <span className="text-sm font-medium text-slate-700 flex items-center gap-1.5">
                   {modoCiego ? <EyeOff className="w-4 h-4 shrink-0 text-indigo-600" /> : <Eye className="w-4 h-4 shrink-0" />}
-                  Conteo ciego (ocultar stock teórico)
+                  Contar sin ver el stock registrado
                 </span>
               </label>
             </div>
@@ -407,7 +405,7 @@ export const PhysicalCountView: React.FC<PhysicalCountViewProps> = ({ products, 
                           aria-label={`Conciliar ${it.productoNombre} ${it.productoCodigo || ''}`}
                           className="min-h-11 px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 disabled:opacity-50"
                         >
-                          {reconcilingId === it.productoId ? 'Aplicando...' : 'Conciliar'}
+                          {reconcilingId === it.productoId ? 'Aplicando...' : 'Corregir diferencia'}
                         </button>
                       ) : null}
                     </div>

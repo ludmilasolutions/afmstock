@@ -294,13 +294,8 @@ export function markTutorialCompleted(tutorialId: string): string[] {
 }
 
 const AUTO_GUIDES_KEY = 'afm_auto_guides_seen_v1';
-const SESSION_RESET_AUTO_GUIDES = new Set(['preparar-caja', 'recibir-mercaderia']);
-const sessionAutoGuidesSeen = new Set<string>();
 
 export function hasSeenAutoGuide(tutorialId: string): boolean {
-  if (SESSION_RESET_AUTO_GUIDES.has(tutorialId)) {
-    return sessionAutoGuidesSeen.has(tutorialId);
-  }
   try {
     const raw = localStorage.getItem(AUTO_GUIDES_KEY);
     const list: string[] = raw ? JSON.parse(raw) : [];
@@ -311,10 +306,6 @@ export function hasSeenAutoGuide(tutorialId: string): boolean {
 }
 
 export function markAutoGuideSeen(tutorialId: string): void {
-  if (SESSION_RESET_AUTO_GUIDES.has(tutorialId)) {
-    sessionAutoGuidesSeen.add(tutorialId);
-    return;
-  }
   try {
     const raw = localStorage.getItem(AUTO_GUIDES_KEY);
     const list: string[] = raw ? JSON.parse(raw) : [];
@@ -327,7 +318,6 @@ export function markAutoGuideSeen(tutorialId: string): void {
 }
 
 export function resetAllAutoGuides(): void {
-  sessionAutoGuidesSeen.clear();
   try {
     localStorage.removeItem(AUTO_GUIDES_KEY);
     localStorage.removeItem('afm_welcome_seen_v1');

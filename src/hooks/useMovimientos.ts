@@ -91,11 +91,22 @@ export function useMovimientos() {
   const recentIds = new Set(recentMovements.map((m) => m.id));
   const movements = [...recentMovements, ...olderMovements.filter((m) => !recentIds.has(m.id))];
 
+  const refreshMovements = useCallback(async () => {
+    if (!user || DATA_BACKEND !== 'supabase') return;
+    try {
+      const items = await fetchSupabaseMovements(250);
+      setRecentMovements(items);
+      setHasMore(items.length >= 250);
+    } catch (err: any) {
+      setError(err instanceof Error ? err : new Error(String(err)));
+    }
+  }, [user]);
+
   const addMovement = useCallback(
     async (input: MovimientoInput) => {
       const email = user?.email || 'ferreteriacarnevale@gmail.com';
       if (DATA_BACKEND === 'supabase') {
-        return await executeSupabaseStockMovement({
+        const res = await executeSupabaseStockMovement({
           operationId: input.operationId || `mov_${Date.now()}`,
           productoId: input.productoId,
           tipo: input.tipo,
@@ -103,10 +114,12 @@ export function useMovimientos() {
           nota: input.nota,
           usuario: email,
         });
+        refreshMovements().catch(() => {});
+        return res;
       }
       return await recordMovement(input, email);
     },
-    [user]
+    [user, refreshMovements]
   );
 
   const revert = useCallback(
@@ -137,6 +150,7 @@ export function useMovimientos() {
     loadingMore,
     hasMore,
     loadMoreMovements,
+    refreshMovements,
     error,
     addMovement,
     revertMovement: revert,

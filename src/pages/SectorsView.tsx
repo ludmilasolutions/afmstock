@@ -105,11 +105,7 @@ export const SectorsView: React.FC<SectorsViewProps> = ({ products, config }) =>
     <div className="space-y-4 sm:space-y-5 [overflow-wrap:anywhere]">
       <div className="afm-module-head">
         <div>
-          <h1>
-            <MapPin aria-hidden="true" />
-            Sectores del depósito
-          </h1>
-          <p>Organizá los productos por ubicación. Asignar un sector no modifica el stock.</p>
+          <p className="!mt-0">Organizá los productos por ubicación física en Sector 1, 2 y 3. Asignar un sector no modifica el stock.</p>
         </div>
         <button
           onClick={() => {
