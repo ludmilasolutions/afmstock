@@ -1,19 +1,32 @@
-# AFM STOCK v4.3.0 — Checklist de Validación en Hardware Físico (`HARDWARE_CHECKLIST.md`)
+# AFM STOCK v4.3.1 — Guía Breve de Comprobación Física (`HARDWARE_CHECKLIST.md`)
 
-Las pruebas de esta lista requieren equipamiento físico en Ferretería Carnevale y se clasifican como **`NOT TESTED`** en entorno automatizado.
+**Estado actual:** `NOT TESTED` (requiere hardware físico en Ferretería Carnevale). Tiempo estimado de verificación: **10 minutos**.
 
-## 1. Impresora Térmica (Xprinter 58 mm / 80 mm)
-- [ ] Imprimir comprobante de una caja recién preparada desde escritorio (`ThermalReceiptModal`, ahora cargado de forma diferida).
-- [ ] Verificar ancho de papel sin cortes laterales en nombre, marca, cantidades y código `C-XXXXXX`.
-- [ ] Verificar nitidez y contraste del código QR impreso.
-- [ ] Confirmar que el contador de versión impresa se actualiza tras solicitar la impresión.
+## 1. Preparación (1 min)
+1. Abrir `https://afmstockcarnevale.netlify.app` en la PC del mostrador (conectada a la Xprinter) y en 1 celular Android/iOS del depósito.
+2. Recargar una vez para activar la PWA `v4.3.1` (`afmstock-shell-v33`) e iniciar sesión con `ferreteriacarnevale@gmail.com`.
 
-## 2. Escaneo de Códigos QR con Celular en Depósito
-- [ ] Abrir AFM STOCK PWA en celular Android/iOS con iluminación real del depósito.
-- [ ] Escanear etiqueta QR de una caja preparada y confirmar apertura directa del modal de recepción rápida.
-- [ ] Verificar fallback de búsqueda manual escribiendo `C-XXXXXX`.
+## 2. Prueba de Impresora Térmica Xprinter (58 mm / 80 mm) — 4 min
+1. Ir a **Preparar caja** y armar una caja de prueba real (o próxima caja operativa del día) con 2–3 artículos de marcas distintas.
+2. En la pantalla post-confirmación, tocar **Imprimir comprobante** (verifica también la carga diferida de `ThermalReceiptModal`).
+3. En el diálogo de impresión del sistema:
+   - Elegir la impresora **Xprinter**, papel `58 mm` o `80 mm`, **Márgenes: Ninguno**, **Escala: 100%**, sin encabezados/pies de página del navegador.
+4. **Criterio PASS:**
+   - [ ] Se leen completos y sin recortes: código `C-XXXXXX`, nombre, marca y cantidad de cada artículo.
+   - [ ] El código QR sale nítido, cuadrado y sin manchas.
+   - [ ] La caja registra la versión impresa en Logística.
 
-## 3. Operación Real en Red de Local y Celulares
-- [ ] Instalar / actualizar PWA y verificar en DevTools / ajustes que el Service Worker activo es `afmstock-shell-v32`.
-- [ ] Ejecutar un **Ingreso Directo Múltiple** real desde celular (2–5 artículos) y verificar actualización instantánea por Realtime en la PC del mostrador.
-- [ ] Simular corte momentáneo de Wi-Fi en celular antes de confirmar un ingreso y confirmar que el reintento conserva el mismo `operationId` sin duplicar stock.
+## 3. Prueba de Cámara y Escaneo QR en Celular — 3 min
+1. En el celular del depósito, ir a **Recibir** y tocar **Escanear QR**.
+2. Aceptar el permiso de cámara si el navegador lo solicita.
+3. Apuntar al ticket impreso recién salido de la Xprinter con la iluminación habitual del depósito.
+4. **Criterio PASS:**
+   - [ ] La cámara enfoca y lee el código `C-XXXXXX` en menos de 3 segundos.
+   - [ ] Se abre directamente el modal de recepción rápida de esa caja con sus ítems y marcas.
+   - [ ] Probar también escribir `C-XXXXXX` manualmente en el buscador como respaldo.
+
+## 4. Prueba Rápida de Ingreso Directo Múltiple + Realtime — 2 min
+1. Si hay mercadería real ingresando al depósito, usar **Sumar stock ahora** desde el celular con 2 artículos y confirmar.
+2. **Criterio PASS:**
+   - [ ] Aparece el código `I-XXXXXX` con el stock anterior → posterior real.
+   - [ ] La PC del mostrador refleja el nuevo stock en segundos sin recargar la página.

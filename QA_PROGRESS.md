@@ -265,3 +265,17 @@ Branch: main at f98f3af
   - Rendimiento y PWA: `SearchEngine` con caché `WeakMap` + Levenshtein 2 filas (`8.3×` a `12.9×` más rápido entre 551 y 20.000 SKUs), lazy loading de `ThermalReceiptModal`/`PracticeSandboxModal`/`ProductHistoryModal`, PWA `afmstock-shell-v32`.
 - **Validación:** `tsc --noEmit` (0 errores), Vitest `24/24` archivos (`93/93` tests), `test:pglite` PASS (21 RPC ACLs), simulación 3 empleados `scripts/simulate-workday-pglite.mjs` PASS (135 ops / 216 movimientos), `npm audit --omit=dev` (0 vulnerabilidades), `vite build` OK (`-39.9%` JS inicial), Playwright 8 resoluciones (`320`–`1920` px, 0 errores, 0 overflows, 0 requests Firebase).
 - **Documentación:** `V43_FINAL_REPORT.md`, `V43_PROGRESS.md`, `PERFORMANCE_BEFORE_AFTER.md`, `SUPABASE_NATIVE_ARCHITECTURE.md`, `OPERATIVE_CERTIFICATION.md`, `HARDWARE_CHECKLIST.md`.
+
+---
+
+## Cierre v4.3.1 — Certificación Final de Estabilidad (2026-12-14)
+
+- **Commit / Tag / Deploy:** `main` @ `d8d53b7`, tag `v4.3.1`, Netlify deploy `6b20aea23905187bd140b22e` (`state: ready`, `commit_ref` coincidente, `/sw.js` = `afmstock-shell-v33`).
+- **Defecto comprobado y corregido:** Paginación de movimientos usaba `lt('created_at')` sin desempate determinístico, pudiendo omitir filas con `created_at` idéntico dentro de lotes transaccionales. Corregido con keyset compuesto `(created_at DESC, id DESC)` + PostgREST `.or(...)` en `inventorySupabaseService.ts` y `useMovimientos.ts`.
+- **Verificaciones ejecutadas:**
+  - Vitest `25/25` archivos (`95/95` tests, incluye `useMovimientos.pagination.test.ts` + reconciliación documentada de `96 → 93 → 95`).
+  - Actualización PWA real en Chromium (`afmstock-shell-v31` → `afmstock-shell-v33`): **PASS**.
+  - Prueba continua de estabilidad de 30 minutos sobre producción solo lectura (`D:\stockafm-backups\v43-stability-30m.json`): **PASS** (Heap `2.61 → 1.90 MB`, `0` requests post-carga, `0` Firebase, `0` errores).
+  - Consumo Supabase Free (`supabase inspect db`): **PASS** (`14 MB / 500 MB`, `2.8%`, hit rate `1.00`).
+  - Concurrencia multi-conexión real: **BLOCKED** (sin Docker/PostgreSQL local instalado; PGlite monoconexión **PASS**).
+  - Sesión 30 min autenticada Realtime, Xprinter física y cámara QR física: **NOT TESTED** (guía física en `HARDWARE_CHECKLIST.md`).
