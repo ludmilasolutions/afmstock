@@ -59,14 +59,15 @@ export function useMovimientos() {
   const loadMoreMovements = useCallback(async () => {
     if (loadingMore || !hasMore) return;
     const lastLoaded = movements[movements.length - 1];
-    const beforeIso = typeof lastLoaded?.fecha === 'string' ? lastLoaded.fecha : undefined;
-    if (!beforeIso) {
+    const createdAt = typeof lastLoaded?.fecha === 'string' ? lastLoaded.fecha : undefined;
+    const id = lastLoaded?.id;
+    if (!createdAt || !id) {
       setHasMore(false);
       return;
     }
     setLoadingMore(true);
     try {
-      const older = await fetchSupabaseMovements(PAGE_SIZE, beforeIso);
+      const older = await fetchSupabaseMovements(PAGE_SIZE, { createdAt, id });
       setHasMore(older.length >= PAGE_SIZE);
       setOlderMovements((prev) => {
         const seen = new Set(prev.map((m) => m.id));

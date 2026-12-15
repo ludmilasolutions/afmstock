@@ -45,7 +45,7 @@ export const HelpGuideView: React.FC<HelpGuideViewProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="min-w-0">
             <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600">
-              Centro de Aprendizaje · AFM STOCK v4.3.0
+              Centro de Aprendizaje · AFM STOCK v4.3.1
             </span>
             <h1 className="text-lg md:text-xl font-extrabold text-slate-900 mt-0.5">
               Aprendé a usar AFM STOCK

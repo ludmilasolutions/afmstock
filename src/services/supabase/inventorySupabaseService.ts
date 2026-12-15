@@ -92,16 +92,35 @@ export function subscribeSupabaseProducts(
   };
 }
 
-export async function fetchSupabaseMovements(limitCount = 250, beforeIso?: string): Promise<Movimiento[]> {
+export interface MovementPageCursor {
+  createdAt: string;
+  id: string;
+}
+
+function quotePostgrestValue(val: string): string {
+  return `"${val.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+}
+
+export async function fetchSupabaseMovements(
+  limitCount = 250,
+  beforeCursor?: string | MovementPageCursor
+): Promise<Movimiento[]> {
   const supabase = getSupabaseClient();
   let q = supabase
     .from('movimientos')
     .select('*')
     .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
     .limit(limitCount);
-  if (beforeIso) {
-    q = q.lt('created_at', beforeIso);
+
+  if (typeof beforeCursor === 'string' && beforeCursor) {
+    q = q.lt('created_at', beforeCursor);
+  } else if (beforeCursor && typeof beforeCursor === 'object' && beforeCursor.createdAt && beforeCursor.id) {
+    const ts = quotePostgrestValue(beforeCursor.createdAt);
+    const id = quotePostgrestValue(beforeCursor.id);
+    q = q.or(`created_at.lt.${ts},and(created_at.eq.${ts},id.lt.${id})`);
   }
+
   const { data, error } = await q;
   if (error) throw new Error(error.message);
   return (data || []).map(mapRowToMovimiento);
