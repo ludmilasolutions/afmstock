@@ -1,12 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { subscribeDepositoConfig } from '../services/sectorsService';
-import { subscribePhysicalCounts } from '../services/physicalCountService';
 import { computeOperationalAlerts } from '../services/alertsService';
 import { DEFAULT_DEPOSITO_CONFIG, type ConteoFisico, type DepositoConfig } from '../types/operations';
 import type { Producto } from '../types/product';
 import type { Borrador } from '../types/draft';
 import type { CajaLogistica } from '../types/logistics';
-import { DATA_BACKEND, getSupabaseClient } from '../services/supabase/client';
+import { getSupabaseClient } from '../services/supabase/client';
 
 const DISMISSED_KEY = 'afm_dismissed_alerts_v1';
 
@@ -31,9 +29,16 @@ export function useOperations(params: {
 
   useEffect(() => {
     if (!params.enabled) return;
-    if (DATA_BACKEND === 'supabase') {
-      const supabase = getSupabaseClient();
-      supabase.from('deposito_config').select('*').eq('id', 'deposito').single().then(({ data }) => {
+    const supabase = getSupabaseClient();
+    let cancelled = false;
+
+    supabase
+      .from('deposito_config')
+      .select('sectores, dias_caja_pendiente_alerta, dias_borrador_antiguo_alerta, stock_bajo_defecto')
+      .eq('id', 'deposito')
+      .single()
+      .then(({ data }) => {
+        if (cancelled) return;
         if (data?.sectores) {
           setConfig({
             sectores: data.sectores,
@@ -43,41 +48,46 @@ export function useOperations(params: {
           });
         }
       });
-      const mapCount = (r: any): ConteoFisico => ({
-        id: r.id,
-        codigo: r.codigo,
-        alcance: r.alcance,
-        filtroValor: r.filtro_valor || '',
-        modoCiego: r.modo_ciego === true,
-        estado: r.estado,
-        items: Array.isArray(r.items) ? r.items : [],
-        observaciones: r.observaciones || '',
-        fechaInicioMs: Number(r.fecha_inicio_ms) || 0,
-        fechaCreacion: r.created_at,
-        fechaActualizacion: r.updated_at,
-        fechaFinalizacion: r.fecha_finalizacion,
+
+    const mapCount = (r: any): ConteoFisico => ({
+      id: r.id,
+      codigo: r.codigo,
+      alcance: r.alcance,
+      filtroValor: r.filtro_valor || '',
+      modoCiego: r.modo_ciego === true,
+      estado: r.estado,
+      items: Array.isArray(r.items) ? r.items : [],
+      observaciones: r.observaciones || '',
+      fechaInicioMs: Number(r.fecha_inicio_ms) || 0,
+      fechaCreacion: r.created_at,
+      fechaActualizacion: r.updated_at,
+      fechaFinalizacion: r.fecha_finalizacion,
+    });
+
+    supabase
+      .from('conteos')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(50)
+      .then(({ data }) => {
+        if (!cancelled && data) setCounts(data.map(mapCount));
       });
-      supabase.from('conteos').select('*').order('created_at', { ascending: false }).limit(50).then(({ data }) => {
-        if (data) setCounts(data.map(mapCount));
-      });
-      const countChannel = supabase
-        .channel('afm-conteos-rt')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'conteos' }, (payload) => {
-          if (payload.eventType === 'DELETE' && payload.old?.id) {
-            setCounts((current) => current.filter((count) => count.id !== payload.old.id));
-          } else if (payload.new) {
-            const updated = mapCount(payload.new);
-            setCounts((current) => [updated, ...current.filter((count) => count.id !== updated.id)].slice(0, 50));
-          }
-        })
-        .subscribe();
-      return () => { supabase.removeChannel(countChannel); };
-    }
-    const u1 = subscribeDepositoConfig(setConfig);
-    const u2 = subscribePhysicalCounts(setCounts);
+
+    const countChannel = supabase
+      .channel('afm-conteos-rt')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'conteos' }, (payload) => {
+        if (payload.eventType === 'DELETE' && payload.old?.id) {
+          setCounts((current) => current.filter((count) => count.id !== payload.old.id));
+        } else if (payload.new) {
+          const updated = mapCount(payload.new);
+          setCounts((current) => [updated, ...current.filter((count) => count.id !== updated.id)].slice(0, 50));
+        }
+      })
+      .subscribe();
+
     return () => {
-      u1();
-      u2();
+      cancelled = true;
+      supabase.removeChannel(countChannel);
     };
   }, [params.enabled]);
 

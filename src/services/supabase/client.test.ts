@@ -1,9 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { DATA_BACKEND, isSupabaseConfigured } from './client';
 
-describe('Supabase Client & Feature Flag', () => {
-  it('mantiene Firebase como backend por defecto hasta activar VITE_DATA_BACKEND=supabase', () => {
-    expect(DATA_BACKEND).toBe('firebase');
+describe('Supabase Client Configuration (Supabase Native)', () => {
+  it('opera exclusivamente con Supabase como único backend operativo', () => {
+    expect(DATA_BACKEND).toBe('supabase');
+  });
+
+  it('expone isSupabaseConfigured como booleano seguro sin lanzar error en carga', () => {
     expect(typeof isSupabaseConfigured).toBe('boolean');
   });
 });

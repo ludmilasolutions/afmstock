@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { Modal } from '@/components/common/Modal';
 import { ConfirmModal } from '@/components/common/ConfirmModal';
 import { Button } from '@/components/common/Button';
-import { DATA_BACKEND } from '@/services/supabase/client';
 import { getReceiptContext, type ReceiptAction, type ReceiptContext } from '@/services/supabase/inventorySupabaseService';
 import type { Movimiento } from '@/types/movement';
 
@@ -13,7 +12,7 @@ type Props = {
 };
 
 export function RevertChoiceModal({ movement, onSubmit, onClose }: Props) {
-  const lookup = DATA_BACKEND === 'supabase' && movement.tipo === 'entrada';
+  const lookup = movement.tipo === 'entrada';
   const [box, setBox] = useState<ReceiptContext | null | undefined>(lookup ? undefined : null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);

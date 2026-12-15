@@ -4,7 +4,7 @@ import { Button } from '@/components/common/Button';
 import { Input } from '@/components/common/Input';
 import { Producto } from '@/types/product';
 import { SearchEngine } from '@/search/searchEngine';
-import { generateOperationId } from '@/services/inventoryTransactionService';
+import { generateOperationId } from '@/services/operationId';
 import { useToast } from '@/context/ToastContext';
 import { ArrowDownCircle, ArrowUpCircle, Search } from 'lucide-react';
 

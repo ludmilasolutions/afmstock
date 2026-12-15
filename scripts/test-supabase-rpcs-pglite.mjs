@@ -326,6 +326,121 @@ try {
     fiftyItems.push({productoId:id,productoNombre:`Producto ${i}`,productoCodigo:`B${i}`,cantidadEsperada:2,cantidadRecibida:0});
     fiftyQuantities[id]=2;
   }
+
+  // =========================================================================
+  // Multi-Direct Income (v4.3.0): 1, 5, 20, 50 products, errors, rollback,
+  // idempotency, payload conflict, auth, individual reversal.
+  // =========================================================================
+  const runMultiIncome = async (opId, items, obs = '') => {
+    await run('set role authenticated');
+    try {
+      return (await value(
+        `select public.rpc_confirm_multi_direct_income($1, $2::jsonb, $3) as res`,
+        [opId, JSON.stringify(items), obs]
+      )).res;
+    } finally {
+      await run('reset role');
+    }
+  };
+
+  // 1 product
+  const inc1 = await runMultiIncome('inc-op-1-0001', [{ productoId: 'bulk-0', cantidad: 3 }], 'Lote 1');
+  assert.equal(inc1.codigo, 'I-000001');
+  assert.equal(inc1.itemCount, 1);
+  assert.equal(Number(inc1.totalUnits), 3);
+  assert.equal(inc1.idempotent, false);
+  assert.equal(Number(inc1.results[0].stockAnterior), 10);
+  assert.equal(Number(inc1.results[0].stockPosterior), 13);
+  assert.equal((await value(`select cantidad from public.productos where id='bulk-0'`)).cantidad, '13');
+
+  // Idempotent retry (same operationId & payload)
+  const inc1Retry = await runMultiIncome('inc-op-1-0001', [{ productoId: 'bulk-0', cantidad: 3 }], 'Lote 1');
+  assert.equal(inc1Retry.idempotent, true);
+  assert.equal(inc1Retry.codigo, 'I-000001');
+  assert.equal((await value(`select cantidad from public.productos where id='bulk-0'`)).cantidad, '13');
+
+  // Payload conflict on same operationId
+  await expectError(
+    () => runMultiIncome('inc-op-1-0001', [{ productoId: 'bulk-0', cantidad: 4 }], 'Lote 1'),
+    /datos diferentes/i
+  );
+
+  // 5 products + reordered idempotent retry
+  const items5 = Array.from({ length: 5 }, (_, i) => ({ productoId: `bulk-${i + 1}`, cantidad: i + 1 }));
+  const inc5 = await runMultiIncome('inc-op-5-0001', items5, 'Lote 5');
+  assert.equal(inc5.itemCount, 5);
+  assert.equal(Number(inc5.totalUnits), 15);
+  const inc5Reordered = await runMultiIncome('inc-op-5-0001', [...items5].reverse(), 'Lote 5');
+  assert.equal(inc5Reordered.idempotent, true);
+  assert.equal(inc5Reordered.codigo, inc5.codigo);
+
+  // 20 products
+  const items20 = Array.from({ length: 20 }, (_, i) => ({ productoId: `bulk-${i + 10}`, cantidad: 2 }));
+  const inc20 = await runMultiIncome('inc-op-20-0001', items20, 'Lote 20');
+  assert.equal(inc20.itemCount, 20);
+  assert.equal(Number(inc20.totalUnits), 40);
+
+  // 50 products (max allowed)
+  const items50 = Array.from({ length: 50 }, (_, i) => ({ productoId: `bulk-${i}`, cantidad: 1 }));
+  const inc50 = await runMultiIncome('inc-op-50-0001', items50, 'Lote 50');
+  assert.equal(inc50.itemCount, 50);
+  assert.equal(Number(inc50.totalUnits), 50);
+  assert.equal((await value(`select count(*)::int n from public.movimientos where left(operation_id, length('inc-op-50-0001') + 1) = 'inc-op-50-0001_'`)).n, 50);
+
+  // Validation errors: empty, >50, 0/negative/fractional, duplicate, missing, archived, unified
+  await expectError(() => runMultiIncome('inc-bad-empty', []), /entre 1 y 50/i);
+  await expectError(() => runMultiIncome('inc-bad-51', Array.from({ length: 51 }, (_, i) => ({ productoId: `bulk-${i}`, cantidad: 1 }))), /entre 1 y 50/i);
+  await expectError(() => runMultiIncome('inc-bad-zero', [{ productoId: 'bulk-0', cantidad: 0 }]), /entero mayor a 0/i);
+  await expectError(() => runMultiIncome('inc-bad-neg', [{ productoId: 'bulk-0', cantidad: -2 }]), /entero mayor a 0/i);
+  await expectError(() => runMultiIncome('inc-bad-frac', [{ productoId: 'bulk-0', cantidad: 1.5 }]), /entero mayor a 0/i);
+  await expectError(() => runMultiIncome('inc-bad-dup', [{ productoId: 'bulk-0', cantidad: 1 }, { productoId: 'bulk-0', cantidad: 2 }]), /No repitas/i);
+  await expectError(() => runMultiIncome('inc-bad-miss', [{ productoId: 'bulk-0', cantidad: 1 }, { productoId: 'no-existe', cantidad: 1 }]), /inexistentes/i);
+
+  // Archived product rejected without partial stock mutation on bulk-0
+  const stockBulk0Before = (await value(`select cantidad from public.productos where id='bulk-0'`)).cantidad;
+  await run(`select public.rpc_create_product_with_stock('mk-arch-inc','inc-arch','IA','Archivado','','','',0,5)`);
+  await run(`select public.rpc_set_product_archived('arch-op-inc','inc-arch',true)`);
+  await expectError(() => runMultiIncome('inc-bad-arch', [{ productoId: 'bulk-0', cantidad: 5 }, { productoId: 'inc-arch', cantidad: 2 }]), /archivados/i);
+  assert.equal((await value(`select cantidad from public.productos where id='bulk-0'`)).cantidad, stockBulk0Before);
+
+  // Mid-batch injected failure -> 100% atomic rollback
+  const movCountBeforeFault = (await value(`select count(*)::int n from public.movimientos`)).n;
+  await db.exec(`
+    create function public.qa_fail_mid_income() returns trigger language plpgsql as $$
+    begin
+      if new.id = 'inc-fault-0001_2' then
+        raise exception 'qa mid-batch fault';
+      end if;
+      return new;
+    end $$;
+    create trigger qa_mid_income before insert on public.movimientos
+      for each row execute function public.qa_fail_mid_income();`);
+  try {
+    await expectError(
+      () => runMultiIncome('inc-fault-0001', [
+        { productoId: 'bulk-0', cantidad: 5 },
+        { productoId: 'bulk-1', cantidad: 5 },
+        { productoId: 'bulk-2', cantidad: 5 },
+      ]),
+      /qa mid-batch fault/
+    );
+  } finally {
+    await db.exec('drop trigger qa_mid_income on public.movimientos; drop function public.qa_fail_mid_income();');
+  }
+  assert.equal((await value(`select cantidad from public.productos where id='bulk-0'`)).cantidad, stockBulk0Before);
+  assert.equal((await value(`select count(*)::int n from public.movimientos`)).n, movCountBeforeFault);
+
+  // Unauthorized identity rejected
+  await run(`select set_config('request.jwt.claims','{}',false)`);
+  await expectError(() => runMultiIncome('inc-unauth-01', [{ productoId: 'bulk-0', cantidad: 1 }]), /No autorizado/);
+  await run(`select set_config('request.jwt.claims',$1,false)`, [JSON.stringify({ email: 'ferreteriacarnevale@gmail.com' })]);
+
+  // Individual reversal of one movement generated by multi-direct-income
+  const revTargetId = inc1.results[0].movimientoId;
+  await run(`select public.rpc_revert_movement('rev-inc-1-0001', $1, 'Error de carga', 'test')`, [revTargetId]);
+  assert.equal((await value(`select cantidad from public.productos where id='bulk-0'`)).cantidad, String(Number(stockBulk0Before) - 3));
+  assert.equal((await value(`select revertido from public.movimientos where id=$1`, [revTargetId])).revertido, true);
+  console.log('Multi-direct income PASS: 1/5/20/50 items, idempotency, conflict, validation, mid-batch rollback, auth, and individual reversal.');
   const bigBoxRaw=(await run(`select public.rpc_create_box($1::jsonb,'50 fixture',false)`,[JSON.stringify(fiftyItems)])).rows[0].rpc_create_box;
   const bigBox=typeof bigBoxRaw==='string'?JSON.parse(bigBoxRaw):bigBoxRaw;
   await run(`select public.rpc_receive_box_items('receive-box-50',$1,1,$2::jsonb,'','test')`,[bigBox.id,JSON.stringify(fiftyQuantities)]);
@@ -350,8 +465,8 @@ try {
   const security = await value(`select prosecdef,proconfig from pg_proc where oid='public.rpc_create_box(jsonb,text,boolean,text)'::regprocedure`);
   assert.equal(security.prosecdef, true); assert.ok(security.proconfig.includes('search_path=""'));
   await checkReceiptReversal();
-  const rpcAcl=await run(`select p.proname,has_function_privilege('anon',p.oid,'execute') anon_exec,has_function_privilege('authenticated',p.oid,'execute') auth_exec from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in ('rpc_execute_stock_movement','rpc_create_box','rpc_revert_movement','rpc_receive_box_items','rpc_confirm_multi_withdrawal','rpc_reconcile_count_item','rpc_create_product_with_stock','rpc_merge_products','rpc_cancel_box','rpc_create_transfer','rpc_create_count_session','rpc_save_count_progress','rpc_process_draft_to_stock','rpc_update_product_metadata','rpc_set_product_archived','rpc_update_box','rpc_transition_box','rpc_record_box_print','rpc_receipt_context','rpc_revert_box_receipt') order by p.proname`);
-  assert.equal(rpcAcl.rows.length,20,'expected 20 business and workflow RPCs');
+  const rpcAcl=await run(`select p.proname,has_function_privilege('anon',p.oid,'execute') anon_exec,has_function_privilege('authenticated',p.oid,'execute') auth_exec from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in ('rpc_execute_stock_movement','rpc_create_box','rpc_revert_movement','rpc_receive_box_items','rpc_confirm_multi_withdrawal','rpc_confirm_multi_direct_income','rpc_reconcile_count_item','rpc_create_product_with_stock','rpc_merge_products','rpc_cancel_box','rpc_create_transfer','rpc_create_count_session','rpc_save_count_progress','rpc_process_draft_to_stock','rpc_update_product_metadata','rpc_set_product_archived','rpc_update_box','rpc_transition_box','rpc_record_box_print','rpc_receipt_context','rpc_revert_box_receipt') order by p.proname`);
+  assert.equal(rpcAcl.rows.length,21,'expected 21 business and workflow RPCs');
   for(const row of rpcAcl.rows){assert.equal(row.anon_exec,false,`${row.proname} must reject anon EXECUTE`);assert.equal(row.auth_exec,true,`${row.proname} must permit authenticated EXECUTE`)}
 
   // Replay the proposed C-000001 repair against a disposable exact-case fixture.

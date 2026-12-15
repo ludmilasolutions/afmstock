@@ -27,14 +27,14 @@ export const HELP_CATEGORIES = [
 export type HelpCategory = (typeof HELP_CATEGORIES)[number];
 
 /**
- * Guía de uso local (sin lecturas a Firestore, disponible offline vía PWA).
+ * Guía de uso local (sin lecturas a base de datos, disponible offline vía PWA).
  * Diseñada para ampliarse en futuras misiones (duplicados, cajas, traslados, QR, Xprinter, sectores, conteo).
  */
 export const HELP_ARTICLES: HelpArticle[] = [
   {
     id: 'guia-rapida-empezar',
     category: 'Primeros pasos',
-    title: 'Guía rápida para empezar (AFM STOCK v4.2.0)',
+    title: 'Guía rápida para empezar (AFM STOCK v4.3.0)',
     summary:
       'Regla fundamental: La mercadería preparada en la ferretería no forma parte del stock del depósito hasta confirmar su recepción física.',
     steps: [

@@ -252,3 +252,16 @@ Branch: main at f98f3af
 - **Cambios principales:** UX-01 a UX-12 (confirmación modal para cancelar cajas, `historial_ediciones` leyendo desde Supabase con estados de carga/error/vacío, refresco inmediato de `MovementsView` tras mutaciones, preparación de cajas 2 columnas con `+1`/Enter y vista post-creación, inventario móvil compacto con panel desplegable de filtros avanzados, recepción física con `Recibido antes` y botón `Confirmar ingreso de N unidades`, `Sumar stock ahora` con stock resultante estimado y sin tutorial superpuesto, retiro múltiple 2 columnas, movimientos diferenciados con stock anterior→posterior, eliminación de H1 redundantes, persistencia por dispositivo de guías y toasts reubicados abajo a la derecha con errores persistentes).
 - **Validación:** `tsc --noEmit` (0 errores), Vitest `24/24` archivos (`96/96` tests), `test:pglite` PASS, `vite build` OK, Playwright `320`–`1920` px (`0` overflows, `0` pageErrors), PWA `afmstock-shell-v31`.
 - **Reporte final:** `UX_V42_FINAL_REPORT.md`.
+
+---
+
+## Cierre v4.3.0 — Supabase Native, Rendimiento y Eficiencia Operativa (2026-12-14)
+
+- **Rama / Integración:** `feature/supabase-native-v43` → `main`, tag `v4.3.0` (punto de recuperación: `checkpoint/pre-v43-20261214`).
+- **Respaldo Supabase pre-migración verificado (SHA-256):** `D:\stockafm-backups\supabase-afm-stock-2026-12-15T02-11-02-296Z` (551 productos, 1347 movimientos, 1073 historial_ediciones, 3 cajas, 2 retiros, 13 cuarentena).
+- **Cambios principales:**
+  - Ingreso Directo Múltiple Atómico: migración SQL `20261215000000_multi_direct_income_rpc.sql` aplicada (`ingresos_directos`, `contadores.ingreso_seq`, `rpc_confirm_multi_direct_income` con locks determinísticos, idempotencia sensible a payload y 1–50 productos) + `MultiDirectIncomeModal`.
+  - Supabase Native: eliminación completa de `firebase` en frontend (`-74` paquetes npm, `-561.57 kB` raw / `-132.73 kB` gzip), paginación nativa en `useMovimientos`, 0 imports Firebase en `src/`.
+  - Rendimiento y PWA: `SearchEngine` con caché `WeakMap` + Levenshtein 2 filas (`8.3×` a `12.9×` más rápido entre 551 y 20.000 SKUs), lazy loading de `ThermalReceiptModal`/`PracticeSandboxModal`/`ProductHistoryModal`, PWA `afmstock-shell-v32`.
+- **Validación:** `tsc --noEmit` (0 errores), Vitest `24/24` archivos (`93/93` tests), `test:pglite` PASS (21 RPC ACLs), simulación 3 empleados `scripts/simulate-workday-pglite.mjs` PASS (135 ops / 216 movimientos), `npm audit --omit=dev` (0 vulnerabilidades), `vite build` OK (`-39.9%` JS inicial), Playwright 8 resoluciones (`320`–`1920` px, 0 errores, 0 overflows, 0 requests Firebase).
+- **Documentación:** `V43_FINAL_REPORT.md`, `V43_PROGRESS.md`, `PERFORMANCE_BEFORE_AFTER.md`, `SUPABASE_NATIVE_ARCHITECTURE.md`, `OPERATIVE_CERTIFICATION.md`, `HARDWARE_CHECKLIST.md`.

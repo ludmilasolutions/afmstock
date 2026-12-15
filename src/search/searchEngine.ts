@@ -1,46 +1,124 @@
 import React from 'react';
 import { Producto, StockStatus } from '@/types/product';
 
+interface IndexedProduct {
+  nombre: string;
+  nombreNorm: string;
+  sku: string;
+  skuNorm: string;
+  cb: string;
+  cbNorm: string;
+  brand: string;
+  brandNorm: string;
+  searchString: string;
+  searchStringNorm: string;
+  searchStringCollapsed: string;
+  searchStringCollapsedNorm: string;
+  nameWordsNorm: string[];
+  nameBrandWordsNorm: string[];
+}
+
+const productIndexCache = new WeakMap<Producto, IndexedProduct>();
+
+function normalizeTextFast(str: string | null | undefined): string {
+  if (!str) return '';
+  return str
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
+
+function getIndexedProduct(prod: Producto): IndexedProduct {
+  const cached = productIndexCache.get(prod);
+  if (cached) return cached;
+
+  const nombre = (prod.nombre || '').toLowerCase();
+  const sku = (prod.codigo || prod.sku || '').toLowerCase();
+  const cb = (prod.codigo_barra || prod.codigo || '').toLowerCase();
+  const brand = (prod.marca || '').toLowerCase();
+  const cat = (prod.categoria || '').toLowerCase();
+  const aliases = (prod.aliases || []).join(' ').toLowerCase();
+  const altCodes = (prod.codigosAlternativos || []).join(' ').toLowerCase();
+
+  const nombreNorm = normalizeTextFast(nombre);
+  const skuNorm = normalizeTextFast(sku);
+  const cbNorm = normalizeTextFast(cb);
+  const brandNorm = normalizeTextFast(brand).trim();
+
+  const searchString = `${nombre} ${sku} ${cb} ${brand} ${cat} ${aliases} ${altCodes}`;
+  const searchStringNorm = normalizeTextFast(searchString);
+  const searchStringCollapsed = searchString.replace(/\s+/g, '');
+  const searchStringCollapsedNorm = searchStringNorm.replace(/\s+/g, '');
+
+  const nameWordsNorm = nombreNorm.split(/\s+/).filter(Boolean);
+  const brandWordsNorm = brandNorm ? brandNorm.split(/\s+/).filter(Boolean) : [];
+  const nameBrandWordsNorm = brandWordsNorm.length
+    ? [...nameWordsNorm, ...brandWordsNorm]
+    : nameWordsNorm;
+
+  const entry: IndexedProduct = {
+    nombre,
+    nombreNorm,
+    sku,
+    skuNorm,
+    cb,
+    cbNorm,
+    brand,
+    brandNorm,
+    searchString,
+    searchStringNorm,
+    searchStringCollapsed,
+    searchStringCollapsedNorm,
+    nameWordsNorm,
+    nameBrandWordsNorm,
+  };
+  productIndexCache.set(prod, entry);
+  return entry;
+}
+
 export const SearchEngine = {
   /**
    * Normaliza un texto removiendo acentos y pasando a minúsculas
    */
   normalizeText(str: string | null | undefined): string {
-    return (str || '')
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '');
+    return normalizeTextFast(str);
   },
 
   /**
-   * Distancia de Levenshtein para tolerancia a errores tipográficos
+   * Distancia de Levenshtein con 2 filas (O(min(m,n)) memoria) y corte temprano opcional
    */
-  levenshtein(a: string, b: string): number {
+  levenshtein(a: string, b: string, maxDist?: number): number {
     if (!a || !b) return (a || b || '').length;
-    if (a.length === 0) return b.length;
-    if (b.length === 0) return a.length;
+    const lenA = a.length;
+    const lenB = b.length;
+    if (lenA === 0) return lenB;
+    if (lenB === 0) return lenA;
+    if (maxDist !== undefined && Math.abs(lenA - lenB) > maxDist) return maxDist + 1;
 
-    const matrix: number[][] = [];
-    for (let i = 0; i <= b.length; i++) matrix[i] = [i];
-    for (let j = 0; j <= a.length; j++) matrix[0][j] = j;
+    let prev = new Array<number>(lenA + 1);
+    let curr = new Array<number>(lenA + 1);
+    for (let j = 0; j <= lenA; j++) prev[j] = j;
 
-    for (let i = 1; i <= b.length; i++) {
-      for (let j = 1; j <= a.length; j++) {
-        if (b.charAt(i - 1) === a.charAt(j - 1)) {
-          matrix[i][j] = matrix[i - 1][j - 1];
-        } else {
-          matrix[i][j] = Math.min(
-            matrix[i - 1][j - 1] + 1,
-            Math.min(matrix[i][j - 1] + 1, matrix[i - 1][j] + 1)
-          );
-        }
+    for (let i = 1; i <= lenB; i++) {
+      curr[0] = i;
+      const bChar = b.charCodeAt(i - 1);
+      let rowMin = i;
+      for (let j = 1; j <= lenA; j++) {
+        const cost = bChar === a.charCodeAt(j - 1) ? 0 : 1;
+        const val = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+        curr[j] = val;
+        if (val < rowMin) rowMin = val;
       }
+      if (maxDist !== undefined && rowMin > maxDist) return maxDist + 1;
+      const tmp = prev;
+      prev = curr;
+      curr = tmp;
     }
-    return matrix[b.length][a.length];
+    return prev[lenA];
   },
 
   /**
-   * Búsqueda sobre colección en memoria con ponderación de relevancia.
+   * Búsqueda sobre colección en memoria con índice cacheado por WeakMap y ponderación de relevancia.
    * Si no se especifica `options.limit`, devuelve TODOS los productos coincidentes sin truncamiento.
    */
   performLocalSearch(items: Producto[], query: string, options: { limit?: number } = {}): Producto[] {
@@ -50,111 +128,116 @@ export const SearchEngine = {
       const sorted = [...items].sort((a, b) =>
         (a.nombre || '').trim().localeCompare((b.nombre || '').trim(), 'es', { sensitivity: 'base' })
       );
-      return (typeof limit === 'number' && limit > 0) ? sorted.slice(0, limit) : sorted;
+      return typeof limit === 'number' && limit > 0 ? sorted.slice(0, limit) : sorted;
     }
 
     const term = query.trim().toLowerCase();
-    const termNorm = this.normalizeText(term);
+    const termNorm = normalizeTextFast(term);
     const keywords = term.split(/\s+/).filter((k) => k.length > 0);
-    const keywordsNorm = keywords.map((k) => this.normalizeText(k));
+    const keywordsNorm = keywords.map((k) => normalizeTextFast(k));
 
     if (keywords.length === 0) return items;
 
+    const kwCount = keywords.length;
     const scoredResults: { item: Producto; score: number }[] = [];
 
-    for (const prod of items) {
-      let score = 0;
-      const nombre = (prod.nombre || '').toLowerCase();
-      const sku = (prod.codigo || prod.sku || '').toLowerCase();
-      const cb = (prod.codigo_barra || prod.codigo || '').toLowerCase();
-      const brand = (prod.marca || '').toLowerCase();
-      const cat = (prod.categoria || '').toLowerCase();
-      const aliases = (prod.aliases || []).join(' ').toLowerCase();
-      const altCodes = (prod.codigosAlternativos || []).join(' ').toLowerCase();
+    for (let pIdx = 0; pIdx < items.length; pIdx++) {
+      const prod = items[pIdx];
+      const idxProd = getIndexedProduct(prod);
 
-      const searchString = `${nombre} ${sku} ${cb} ${brand} ${cat} ${aliases} ${altCodes}`;
-      const searchStringNorm = this.normalizeText(searchString);
-      const searchStringCollapsed = searchString.replace(/\s+/g, '');
-      const searchStringCollapsedNorm = searchStringNorm.replace(/\s+/g, '');
-
-      // Todos los términos de búsqueda deben coincidir en algún campo
-      const containsAll = keywords.every((kw, idx) => {
-        const kwLower = kw.toLowerCase();
+      let containsAll = true;
+      for (let idx = 0; idx < kwCount; idx++) {
+        const kwLower = keywords[idx];
         const kwNorm = keywordsNorm[idx];
 
-        if (searchString.includes(kwLower) || searchStringNorm.includes(kwNorm)) return true;
-        if (searchStringCollapsed.includes(kwLower) || searchStringCollapsedNorm.includes(kwNorm)) return true;
+        if (
+          idxProd.searchString.includes(kwLower) ||
+          idxProd.searchStringNorm.includes(kwNorm) ||
+          idxProd.searchStringCollapsed.includes(kwLower) ||
+          idxProd.searchStringCollapsedNorm.includes(kwNorm)
+        ) {
+          continue;
+        }
 
         if (kwLower.length > 4 || kwNorm.length > 4) {
-          const words = `${nombre} ${brand}`.split(/\s+/).filter(Boolean);
-          return words.some((w) => this.levenshtein(kwNorm, this.normalizeText(w)) <= 1);
+          let fuzzyHit = false;
+          const words = idxProd.nameBrandWordsNorm;
+          for (let wIdx = 0; wIdx < words.length; wIdx++) {
+            if (this.levenshtein(kwNorm, words[wIdx], 1) <= 1) {
+              fuzzyHit = true;
+              break;
+            }
+          }
+          if (fuzzyHit) continue;
         }
-        return false;
-      });
+
+        containsAll = false;
+        break;
+      }
 
       if (!containsAll) continue;
 
-      // Exact match boosts
-      const brandNorm = this.normalizeText(brand).trim();
-      if (sku === term || cb === term || this.normalizeText(sku) === termNorm) score += 5000;
-      if (nombre === term || this.normalizeText(nombre) === termNorm) score += 2000;
-      if (brandNorm && brandNorm === termNorm) score += 1200;
+      let score = 0;
+      if (idxProd.sku === term || idxProd.cb === term || idxProd.skuNorm === termNorm) score += 5000;
+      if (idxProd.nombre === term || idxProd.nombreNorm === termNorm) score += 2000;
+      if (idxProd.brandNorm && idxProd.brandNorm === termNorm) score += 1200;
 
-      keywords.forEach((kw, idx) => {
-        const kwLower = kw.toLowerCase();
+      for (let idx = 0; idx < kwCount; idx++) {
+        const kwLower = keywords[idx];
         const kwNorm = keywordsNorm[idx];
 
-        if (sku.includes(kwLower) || this.normalizeText(sku).includes(kwNorm)) score += 500;
-        if (cb.includes(kwLower) || this.normalizeText(cb).includes(kwNorm)) score += 400;
+        if (idxProd.sku.includes(kwLower) || idxProd.skuNorm.includes(kwNorm)) score += 500;
+        if (idxProd.cb.includes(kwLower) || idxProd.cbNorm.includes(kwNorm)) score += 400;
 
-        const nombreNorm = this.normalizeText(nombre);
-        if (nombre.startsWith(kwLower) || nombreNorm.startsWith(kwNorm)) score += 300;
-        else if (nombre.includes(kwLower) || nombreNorm.includes(kwNorm)) score += 100;
+        if (idxProd.nombre.startsWith(kwLower) || idxProd.nombreNorm.startsWith(kwNorm)) score += 300;
+        else if (idxProd.nombre.includes(kwLower) || idxProd.nombreNorm.includes(kwNorm)) score += 100;
 
-        if (brandNorm) {
-          if (brandNorm === kwNorm) score += 350;
-          else if (brandNorm.startsWith(kwNorm)) score += 200;
-          else if (brand.includes(kwLower) || brandNorm.includes(kwNorm)) score += 120;
+        if (idxProd.brandNorm) {
+          if (idxProd.brandNorm === kwNorm) score += 350;
+          else if (idxProd.brandNorm.startsWith(kwNorm)) score += 200;
+          else if (idxProd.brand.includes(kwLower) || idxProd.brandNorm.includes(kwNorm)) score += 120;
         }
 
         if (
-          (searchStringCollapsed.includes(kwLower) || searchStringCollapsedNorm.includes(kwNorm)) &&
-          !searchString.includes(kwLower) &&
-          !searchStringNorm.includes(kwNorm)
+          (idxProd.searchStringCollapsed.includes(kwLower) ||
+            idxProd.searchStringCollapsedNorm.includes(kwNorm)) &&
+          !idxProd.searchString.includes(kwLower) &&
+          !idxProd.searchStringNorm.includes(kwNorm)
         ) {
           score += 80;
         }
 
         if (kwNorm.length > 3) {
-          const wordsInName = nombre.split(/\s+/);
-          wordsInName.forEach((w) => {
-            const distance = this.levenshtein(kwNorm, this.normalizeText(w));
+          const maxD = kwNorm.length > 5 ? 2 : 1;
+          const wordsInName = idxProd.nameWordsNorm;
+          for (let wIdx = 0; wIdx < wordsInName.length; wIdx++) {
+            const distance = this.levenshtein(kwNorm, wordsInName[wIdx], maxD);
             if (distance === 1) score += 80;
             else if (distance === 2 && kwNorm.length > 5) score += 30;
-          });
+          }
         }
-      });
+      }
 
       if ((prod.cantidad || 0) > 0) score += 10;
 
       scoredResults.push({ item: prod, score });
     }
 
-    // Ordenar por relevancia decreciente
     scoredResults.sort((a, b) => b.score - a.score);
 
-    // Si limit está definido y es positivo, recortar; si no, retornar todos los resultados coincidentes
-    const topResults = (typeof limit === 'number' && limit > 0)
+    return typeof limit === 'number' && limit > 0
       ? scoredResults.slice(0, limit).map((s) => s.item)
       : scoredResults.map((s) => s.item);
-
-    return topResults;
   },
 
   /**
    * Resalta palabras clave devolviendo React Nodes seguros (inmune a XSS)
    */
-  highlightReact(text: string | null | undefined, query: string, highlightClass = 'bg-amber-100 text-amber-900 font-semibold px-0.5 rounded'): React.ReactNode {
+  highlightReact(
+    text: string | null | undefined,
+    query: string,
+    highlightClass = 'bg-amber-100 text-amber-900 font-semibold px-0.5 rounded'
+  ): React.ReactNode {
     if (!text) return '';
     if (!query || !query.trim()) return text;
 

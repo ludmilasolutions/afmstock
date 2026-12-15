@@ -11,7 +11,7 @@ interface LogisticsProductPickerProps {
   search: string;
   selected: Producto | null;
   quantity: string;
-  mode?: 'box' | 'withdrawal';
+  mode?: 'box' | 'withdrawal' | 'income';
   onSearch: (text: string) => void;
   onSelect: (product: Producto | null) => void;
   onQuantity: (quantity: string) => void;
@@ -44,6 +44,10 @@ export const LogisticsProductPicker: React.FC<LogisticsProductPickerProps> = ({
   const estimatedAfterWithdrawal =
     mode === 'withdrawal' && selected && !Number.isNaN(parsedQty) && parsedQty > 0
       ? (selected.cantidad ?? 0) - parsedQty
+      : null;
+  const estimatedAfterIncome =
+    mode === 'income' && selected && !Number.isNaN(parsedQty) && parsedQty > 0
+      ? (selected.cantidad ?? 0) + parsedQty
       : null;
 
   const triggerAddAndRefocus = () => {
@@ -178,6 +182,11 @@ export const LogisticsProductPicker: React.FC<LogisticsProductPickerProps> = ({
               {estimatedAfterWithdrawal !== null && (
                 <span className={estimatedAfterWithdrawal < 0 ? 'text-rose-700 ml-1.5' : 'text-emerald-800 ml-1.5'}>
                   → Estimado: {estimatedAfterWithdrawal}
+                </span>
+              )}
+              {estimatedAfterIncome !== null && (
+                <span className="text-emerald-800 ml-1.5">
+                  → Estimado: {estimatedAfterIncome}
                 </span>
               )}
             </span>

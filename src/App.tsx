@@ -16,18 +16,17 @@ import { ProductsView } from '@/pages/ProductsView';
 import { QuickNotesPanel } from '@/components/notes/QuickNotesPanel';
 import { ProductFormModal } from '@/components/products/ProductFormModal';
 import { ProductQuickAdjustModal } from '@/components/products/ProductQuickAdjustModal';
-import { ProductHistoryModal } from '@/components/products/ProductHistoryModal';
 import { ProductDetailModal } from '@/components/products/ProductDetailModal';
 import { MovementFormModal } from '@/components/movements/MovementFormModal';
+import { MultiDirectIncomeModal } from '@/components/movements/MultiDirectIncomeModal';
 import { RevertChoiceModal } from '@/components/movements/RevertChoiceModal';
 import { BoxFormModal } from '@/components/logistics/BoxFormModal';
 import { MultiWithdrawalModal } from '@/components/logistics/MultiWithdrawalModal';
-import { ThermalReceiptModal } from '@/components/logistics/ThermalReceiptModal';
 import type { CajaLogistica } from '@/types/logistics';
 import { ConfirmModal } from '@/components/common/ConfirmModal';
 import { Spinner } from '@/components/common/Spinner';
 import { InteractiveTourOverlay } from '@/components/learning/InteractiveTourOverlay';
-import { PracticeSandboxModal } from '@/components/learning/PracticeSandboxModal';
+import { confirmSupabaseMultiDirectIncome } from '@/services/supabase/inventorySupabaseService';
 import {
   INTERACTIVE_TUTORIALS,
   getCompletedTutorials,
@@ -71,6 +70,15 @@ const QualityCenterView = lazy(() =>
 );
 const StatisticsView = lazy(() =>
   import('@/pages/StatisticsView').then((m) => ({ default: m.StatisticsView }))
+);
+const ThermalReceiptModal = lazy(() =>
+  import('@/components/logistics/ThermalReceiptModal').then((m) => ({ default: m.ThermalReceiptModal }))
+);
+const PracticeSandboxModal = lazy(() =>
+  import('@/components/learning/PracticeSandboxModal').then((m) => ({ default: m.PracticeSandboxModal }))
+);
+const ProductHistoryModal = lazy(() =>
+  import('@/components/products/ProductHistoryModal').then((m) => ({ default: m.ProductHistoryModal }))
 );
 
 export const App: React.FC = () => {
@@ -156,6 +164,7 @@ export const App: React.FC = () => {
   const [qrBoxCode, setQrBoxCode] = useState<string | null>(null);
   const [quickPrepareOpen, setQuickPrepareOpen] = useState(false);
   const [quickWithdrawOpen, setQuickWithdrawOpen] = useState(false);
+  const [quickDirectIncomeOpen, setQuickDirectIncomeOpen] = useState(false);
   const [createdBoxToPrint, setCreatedBoxToPrint] = useState<CajaLogistica | null>(null);
   const [activeTutorial, setActiveTutorial] = useState<InteractiveTutorial | null>(null);
   const [practiceOpen, setPracticeOpen] = useState(false);
@@ -340,7 +349,9 @@ export const App: React.FC = () => {
   };
 
   const handleQuickStockEntry = () => {
-    handleOpenNewMovement('entrada', null, true);
+    setQuickPrepareOpen(false);
+    setQuickWithdrawOpen(false);
+    setQuickDirectIncomeOpen(true);
   };
 
   const sectionTitles: Record<NavSection, string> = {
@@ -635,12 +646,16 @@ export const App: React.FC = () => {
         onEdit={handleOpenEditProduct}
       />
 
-      <ProductHistoryModal
-        isOpen={historyModalOpen}
-        onClose={() => setHistoryModalOpen(false)}
-        product={productForHistory}
-        cachedMovements={movements}
-      />
+      {historyModalOpen && (
+        <Suspense fallback={null}>
+          <ProductHistoryModal
+            isOpen={historyModalOpen}
+            onClose={() => setHistoryModalOpen(false)}
+            product={productForHistory}
+            cachedMovements={movements}
+          />
+        </Suspense>
+      )}
 
       <MovementFormModal
         isOpen={movementModalOpen}
@@ -707,11 +722,30 @@ export const App: React.FC = () => {
         onViewBoxes={() => setActiveSection('logistica')}
       />
 
-      <ThermalReceiptModal
-        isOpen={Boolean(createdBoxToPrint)}
-        onClose={() => setCreatedBoxToPrint(null)}
-        box={createdBoxToPrint}
-        onPrintRequested={recordBoxPrintRequest}
+      {createdBoxToPrint && (
+        <Suspense fallback={null}>
+          <ThermalReceiptModal
+            isOpen={Boolean(createdBoxToPrint)}
+            onClose={() => setCreatedBoxToPrint(null)}
+            box={createdBoxToPrint}
+            onPrintRequested={recordBoxPrintRequest}
+          />
+        </Suspense>
+      )}
+
+      <MultiDirectIncomeModal
+        isOpen={quickDirectIncomeOpen}
+        onClose={() => setQuickDirectIncomeOpen(false)}
+        products={activeProducts}
+        onConfirmIncome={async (params) => {
+          const res = await confirmSupabaseMultiDirectIncome({
+            ...params,
+            usuario: user?.email || 'ferreteriacarnevale@gmail.com',
+          });
+          refreshMovements().catch(() => {});
+          return res;
+        }}
+        onViewMovements={() => setActiveSection('movimientos')}
       />
 
       <MultiWithdrawalModal
@@ -726,7 +760,11 @@ export const App: React.FC = () => {
       />
 
       {/* Modo Práctica Seguro 100% aislado */}
-      <PracticeSandboxModal isOpen={practiceOpen} onClose={() => setPracticeOpen(false)} />
+      {practiceOpen && (
+        <Suspense fallback={null}>
+          <PracticeSandboxModal isOpen={practiceOpen} onClose={() => setPracticeOpen(false)} />
+        </Suspense>
+      )}
     </div>
   );
 };

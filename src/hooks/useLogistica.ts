@@ -1,25 +1,13 @@
 import { useState, useEffect, useCallback } from 'react';
-import {
+import type {
   CajaLogistica,
   TrasladoLogistico,
   RetiroMultiple,
   BoxItem,
   RetiroItem,
 } from '@/types/logistics';
-import {
-  subscribeBoxes,
-  subscribeTransfers,
-  subscribeWithdrawals,
-  createBox,
-  updateBoxItems,
-  transitionBoxStatus,
-  recordBoxPrintRequest,
-  createTransfer,
-  receiveBoxItems,
-  confirmMultiWithdrawal,
-} from '@/services/logisticsService';
 import { useAuth } from '@/context/AuthContext';
-import { DATA_BACKEND, getSupabaseClient } from '@/services/supabase/client';
+import { getSupabaseClient } from '@/services/supabase/client';
 import {
   createSupabaseBox,
   cancelSupabaseBox,
@@ -41,7 +29,6 @@ export function useLogistica() {
   const userId = user?.uid ?? null;
 
   const refreshSupabaseLogistics = useCallback(async () => {
-    if (DATA_BACKEND !== 'supabase') return;
     const supabase = getSupabaseClient();
     const [bRes, tRes, rRes] = await Promise.all([
       supabase.from('cajas').select('*').order('created_at', { ascending: false }).limit(100),
@@ -100,114 +87,61 @@ export function useLogistica() {
     }
 
     setLoading(true);
-    if (DATA_BACKEND === 'supabase') {
-      refreshSupabaseLogistics().catch(() => setLoading(false));
-      return;
-    }
-
-    let readyCount = 0;
-    const markReady = () => {
-      readyCount++;
-      if (readyCount >= 3) setLoading(false);
-    };
-
-    const unsubBoxes = subscribeBoxes(
-      (data) => {
-        setBoxes(data);
-        markReady();
-      },
-      () => markReady()
-    );
-    const unsubTransfers = subscribeTransfers(
-      (data) => {
-        setTransfers(data);
-        markReady();
-      },
-      () => markReady()
-    );
-    const unsubWithdrawals = subscribeWithdrawals(
-      (data) => {
-        setWithdrawals(data);
-        markReady();
-      },
-      () => markReady()
-    );
-
-    return () => {
-      unsubBoxes();
-      unsubTransfers();
-      unsubWithdrawals();
-    };
+    refreshSupabaseLogistics().catch(() => setLoading(false));
   }, [userId, refreshSupabaseLogistics]);
 
   const email = user?.email || 'ferreteriacarnevale@gmail.com';
 
   const handleCreateBox = useCallback(
     async (params: { items: Omit<BoxItem, 'cantidadRecibida'>[]; observaciones?: string; asDraft?: boolean }) => {
-      if (DATA_BACKEND === 'supabase') {
-        const res = await createSupabaseBox(params);
-        await refreshSupabaseLogistics();
-        return res;
-      }
-      return await createBox(params);
+      const res = await createSupabaseBox(params);
+      await refreshSupabaseLogistics();
+      return res;
     },
     [refreshSupabaseLogistics]
   );
 
   const handleUpdateBox = useCallback(
     async (params: { boxId: string; items: BoxItem[]; observaciones?: string; motivo?: string }) => {
-      if (DATA_BACKEND === 'supabase') {
-        const box = boxes.find((candidate) => candidate.id === params.boxId);
-        if (!box) throw new Error('La caja no está cargada. Actualizá la pantalla.');
-        await updateSupabaseBox({ ...params, expectedVersion: box.version });
-        await refreshSupabaseLogistics();
-        return;
-      }
-      return await updateBoxItems(params);
+      const box = boxes.find((candidate) => candidate.id === params.boxId);
+      if (!box) throw new Error('La caja no está cargada. Actualizá la pantalla.');
+      await updateSupabaseBox({ ...params, expectedVersion: box.version });
+      await refreshSupabaseLogistics();
     },
     [boxes, refreshSupabaseLogistics]
   );
 
   const handleTransitionBox = useCallback(
     async (boxId: string, status: 'preparada' | 'en_traslado' | 'cancelada', motivo?: string) => {
-      if (DATA_BACKEND === 'supabase') {
-        if (status === 'cancelada') {
-          const box = boxes.find((candidate) => candidate.id === boxId);
-          if (!box) throw new Error('La caja no está cargada. Actualizá la pantalla.');
-          await cancelSupabaseBox({ boxId, boxVersion: box.version, motivo });
-          await refreshSupabaseLogistics();
-          return;
-        }
-        if (status === 'en_traslado') throw new Error('Para iniciar un traslado, seleccioná las cajas desde el módulo de logística.');
-        await transitionSupabaseBoxToPrepared(boxId, motivo);
+      if (status === 'cancelada') {
+        const box = boxes.find((candidate) => candidate.id === boxId);
+        if (!box) throw new Error('La caja no está cargada. Actualizá la pantalla.');
+        await cancelSupabaseBox({ boxId, boxVersion: box.version, motivo });
         await refreshSupabaseLogistics();
         return;
       }
-      return await transitionBoxStatus(boxId, status, motivo);
+      if (status === 'en_traslado') {
+        throw new Error('Para iniciar un traslado, seleccioná las cajas desde el módulo de logística.');
+      }
+      await transitionSupabaseBoxToPrepared(boxId, motivo);
+      await refreshSupabaseLogistics();
     },
     [boxes, refreshSupabaseLogistics]
   );
 
   const handlePrintRequest = useCallback(
     async (boxId: string, version: number) => {
-      if (DATA_BACKEND === 'supabase') {
-        await recordSupabaseBoxPrint(boxId, version);
-        await refreshSupabaseLogistics();
-        return;
-      }
-      return await recordBoxPrintRequest(boxId, version);
+      await recordSupabaseBoxPrint(boxId, version);
+      await refreshSupabaseLogistics();
     },
     [refreshSupabaseLogistics]
   );
 
   const handleCreateTransfer = useCallback(
     async (params: { cajaIds: string[]; observaciones?: string }) => {
-      if (DATA_BACKEND === 'supabase') {
-        const result = await createSupabaseTransfer(params);
-        await refreshSupabaseLogistics();
-        return result;
-      }
-      return createTransfer(params);
+      const result = await createSupabaseTransfer(params);
+      await refreshSupabaseLogistics();
+      return result;
     },
     [refreshSupabaseLogistics]
   );
@@ -220,46 +154,40 @@ export function useLogistica() {
       nota?: string;
       operationId?: string;
     }) => {
-      if (DATA_BACKEND === 'supabase') {
-        const opId = await receiveSupabaseBoxItems({
-          operationId: params.operationId || `rec_${Date.now()}`,
-          boxId: params.boxId,
-          expectedVersion: params.expectedVersion,
-          quantitiesByProductId: params.quantitiesByProductId,
-          nota: params.nota,
-          usuario: email,
-        });
-        await refreshSupabaseLogistics();
-        return opId;
-      }
-      return await receiveBoxItems({ ...params, userEmail: email });
+      const opId = await receiveSupabaseBoxItems({
+        operationId: params.operationId || `rec_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`,
+        boxId: params.boxId,
+        expectedVersion: params.expectedVersion,
+        quantitiesByProductId: params.quantitiesByProductId,
+        nota: params.nota,
+        usuario: email,
+      });
+      await refreshSupabaseLogistics();
+      return opId;
     },
     [email, refreshSupabaseLogistics]
   );
 
   const handleConfirmWithdrawal = useCallback(
     async (params: { items: RetiroItem[]; observaciones?: string; operationId?: string }) => {
-      if (DATA_BACKEND === 'supabase') {
-        const res = await confirmSupabaseMultiWithdrawal({
-          operationId: params.operationId || `ret_${Date.now()}`,
-          items: params.items,
-          observaciones: params.observaciones,
-          usuario: email,
-        });
-        await refreshSupabaseLogistics();
-        return res;
-      }
-      return await confirmMultiWithdrawal({ ...params, userEmail: email });
+      const res = await confirmSupabaseMultiWithdrawal({
+        operationId: params.operationId || `ret_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`,
+        items: params.items,
+        observaciones: params.observaciones,
+        usuario: email,
+      });
+      await refreshSupabaseLogistics();
+      return res;
     },
     [email, refreshSupabaseLogistics]
   );
 
   return {
     boxes,
-    refreshSupabaseLogistics,
     transfers,
     withdrawals,
     loading,
+    refreshSupabaseLogistics,
     createBox: handleCreateBox,
     updateBoxItems: handleUpdateBox,
     transitionBoxStatus: handleTransitionBox,

@@ -1,13 +1,5 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
-import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
-import { Movimiento, MovimientoInput } from '@/types/movement';
-import {
-  subscribeMovements,
-  fetchOlderMovements,
-  recordMovement,
-  revertMovement,
-} from '@/services/movementsService';
-import { DATA_BACKEND } from '@/services/supabase/client';
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import type { Movimiento, MovimientoInput } from '@/types/movement';
 import {
   fetchSupabaseMovements,
   executeSupabaseStockMovement,
@@ -15,6 +7,8 @@ import {
   type ReceiptAction,
 } from '@/services/supabase/inventorySupabaseService';
 import { useAuth } from '@/context/AuthContext';
+
+const PAGE_SIZE = 250;
 
 export function useMovimientos() {
   const { user } = useAuth();
@@ -24,100 +18,91 @@ export function useMovimientos() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState<Error | null>(null);
-  const cursorRef = useRef<QueryDocumentSnapshot<DocumentData> | null>(null);
+
+  const userId = user?.uid ?? null;
 
   useEffect(() => {
-    if (!user) {
+    if (!userId) {
       setRecentMovements([]);
       setOlderMovements([]);
-      cursorRef.current = null;
       setHasMore(false);
       setLoading(false);
       return;
     }
 
+    let cancelled = false;
     setLoading(true);
-    if (DATA_BACKEND === 'supabase') {
-      fetchSupabaseMovements(250)
-        .then((items) => {
-          setRecentMovements(items);
-          setHasMore(items.length >= 250);
-          setLoading(false);
-        })
-        .catch((err) => {
-          setError(err);
-          setLoading(false);
-        });
-      return;
-    }
-
-    const unsubscribe = subscribeMovements(
-      (items, lastDoc) => {
+    fetchSupabaseMovements(PAGE_SIZE)
+      .then((items) => {
+        if (cancelled) return;
         setRecentMovements(items);
-        if (!cursorRef.current && lastDoc) {
-          cursorRef.current = lastDoc;
-          setHasMore(items.length >= 250);
-        }
+        setOlderMovements([]);
+        setHasMore(items.length >= PAGE_SIZE);
         setLoading(false);
-      },
-      (err) => {
-        setError(err);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err : new Error(String(err)));
         setLoading(false);
-      }
-    );
+      });
 
-    return () => unsubscribe();
-  }, [user]);
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+
+  const movements = useMemo(() => {
+    const recentIds = new Set(recentMovements.map((m) => m.id));
+    return [...recentMovements, ...olderMovements.filter((m) => !recentIds.has(m.id))];
+  }, [recentMovements, olderMovements]);
 
   const loadMoreMovements = useCallback(async () => {
-    if (!cursorRef.current || loadingMore) return;
+    if (loadingMore || !hasMore) return;
+    const lastLoaded = movements[movements.length - 1];
+    const beforeIso = typeof lastLoaded?.fecha === 'string' ? lastLoaded.fecha : undefined;
+    if (!beforeIso) {
+      setHasMore(false);
+      return;
+    }
     setLoadingMore(true);
     try {
-      const res = await fetchOlderMovements(cursorRef.current, 250);
-      if (res.lastDoc) cursorRef.current = res.lastDoc;
-      setHasMore(res.hasMore);
+      const older = await fetchSupabaseMovements(PAGE_SIZE, beforeIso);
+      setHasMore(older.length >= PAGE_SIZE);
       setOlderMovements((prev) => {
         const seen = new Set(prev.map((m) => m.id));
-        return [...prev, ...res.items.filter((m) => !seen.has(m.id))];
+        return [...prev, ...older.filter((m) => !seen.has(m.id))];
       });
     } catch (err: any) {
-      setError(err);
+      setError(err instanceof Error ? err : new Error(String(err)));
     } finally {
       setLoadingMore(false);
     }
-  }, [loadingMore]);
-
-  // Combinar recientes + paginados evitando duplicados
-  const recentIds = new Set(recentMovements.map((m) => m.id));
-  const movements = [...recentMovements, ...olderMovements.filter((m) => !recentIds.has(m.id))];
+  }, [loadingMore, hasMore, movements]);
 
   const refreshMovements = useCallback(async () => {
-    if (!user || DATA_BACKEND !== 'supabase') return;
+    if (!userId) return;
     try {
-      const items = await fetchSupabaseMovements(250);
+      const items = await fetchSupabaseMovements(PAGE_SIZE);
       setRecentMovements(items);
-      setHasMore(items.length >= 250);
+      setHasMore(items.length >= PAGE_SIZE);
     } catch (err: any) {
       setError(err instanceof Error ? err : new Error(String(err)));
     }
-  }, [user]);
+  }, [userId]);
 
   const addMovement = useCallback(
     async (input: MovimientoInput) => {
       const email = user?.email || 'ferreteriacarnevale@gmail.com';
-      if (DATA_BACKEND === 'supabase') {
-        const res = await executeSupabaseStockMovement({
-          operationId: input.operationId || `mov_${Date.now()}`,
-          productoId: input.productoId,
-          tipo: input.tipo,
-          cantidad: input.cantidad,
-          nota: input.nota,
-          usuario: email,
-        });
-        refreshMovements().catch(() => {});
-        return res;
-      }
-      return await recordMovement(input, email);
+      const res = await executeSupabaseStockMovement({
+        operationId: input.operationId || `mov_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`,
+        productoId: input.productoId,
+        tipo: input.tipo,
+        cantidad: input.cantidad,
+        nota: input.nota,
+        usuario: email,
+      });
+      refreshMovements().catch(() => {});
+      return res;
     },
     [user, refreshMovements]
   );
@@ -125,21 +110,25 @@ export function useMovimientos() {
   const revert = useCallback(
     async (movement: Movimiento, motivo?: string, operationId?: string, boxAction?: ReceiptAction) => {
       const email = user?.email || 'ferreteriacarnevale@gmail.com';
-      if (DATA_BACKEND === 'supabase') {
-        const result = await revertSupabaseMovement({
-          operationId: operationId || crypto.randomUUID(),
-          movimientoId: movement.id,
-          motivo,
-          usuario: email,
-          boxAction,
-        });
-        setRecentMovements(current => current.map(item => item.id === movement.id
-          ? { ...item, revertido: true, revertidoPorId: result } : item));
-        // A failed refresh must not turn a committed reversal into a failed write.
-        fetchSupabaseMovements(250).then(setRecentMovements).catch(setError);
-        return result;
-      }
-      return await revertMovement(movement, undefined, motivo, email, operationId);
+      const result = await revertSupabaseMovement({
+        operationId: operationId || crypto.randomUUID(),
+        movimientoId: movement.id,
+        motivo,
+        usuario: email,
+        boxAction,
+      });
+      setRecentMovements((current) =>
+        current.map((item) =>
+          item.id === movement.id ? { ...item, revertido: true, revertidoPorId: result } : item
+        )
+      );
+      setOlderMovements((current) =>
+        current.map((item) =>
+          item.id === movement.id ? { ...item, revertido: true, revertidoPorId: result } : item
+        )
+      );
+      fetchSupabaseMovements(PAGE_SIZE).then(setRecentMovements).catch(setError);
+      return result;
     },
     [user]
   );

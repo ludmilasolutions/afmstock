@@ -1,5 +1,5 @@
-// AFM STOCK - Safe Shell Service Worker
-const CACHE_NAME = 'afmstock-shell-v31';
+// AFM STOCK v4.3.0 - Safe Shell Service Worker (Supabase Native)
+const CACHE_NAME = 'afmstock-shell-v32';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
@@ -36,13 +36,13 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // EXCLUSIÓN ESTRICTA: jamás interceptar llamadas a Supabase, Firebase o APIs externas
+  // EXCLUSIÓN ESTRICTA: jamás interceptar llamadas a Supabase ni APIs externas
   if (
     url.hostname.includes('supabase.co') ||
-    url.hostname.includes('firebase') ||
-    url.hostname.includes('googleapis.com') ||
-    url.hostname.includes('gstatic.com') ||
-    url.pathname.startsWith('/__/auth')
+    url.hostname.includes('supabase.in') ||
+    url.pathname.startsWith('/rest/v1') ||
+    url.pathname.startsWith('/auth/v1') ||
+    url.pathname.startsWith('/realtime/v1')
   ) {
     return;
   }

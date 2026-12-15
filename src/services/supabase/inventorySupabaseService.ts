@@ -3,7 +3,7 @@ import type { Producto, ProductoInput } from '@/types/product';
 import type { Movimiento } from '@/types/movement';
 import type { BoxItem } from '@/types/logistics';
 
-function mapRowToProducto(row: any): Producto {
+export function mapRowToProducto(row: any): Producto {
   return {
     id: row.id,
     codigo: row.codigo || '',
@@ -25,7 +25,7 @@ function mapRowToProducto(row: any): Producto {
   };
 }
 
-function mapRowToMovimiento(row: any): Movimiento {
+export function mapRowToMovimiento(row: any): Movimiento {
   return {
     id: row.id,
     productoId: row.producto_id,
@@ -344,6 +344,69 @@ export async function confirmSupabaseMultiWithdrawal(params: {
   });
   if (error) throw new Error(error.message);
   return data as { id: string; codigo: string };
+}
+
+export interface MultiDirectIncomeItemResult {
+  productoId: string;
+  productoNombre: string;
+  productoCodigo: string;
+  productoMarca?: string;
+  cantidad: number;
+  stockAnterior: number;
+  stockPosterior: number;
+  movimientoId: string;
+}
+
+export interface MultiDirectIncomeResponse {
+  id: string;
+  codigo: string;
+  itemCount: number;
+  totalUnits: number;
+  results: MultiDirectIncomeItemResult[];
+  idempotent: boolean;
+}
+
+export async function confirmSupabaseMultiDirectIncome(params: {
+  operationId: string;
+  items: { productoId: string; cantidad: number }[];
+  observaciones?: string;
+  usuario?: string;
+}): Promise<MultiDirectIncomeResponse> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase.rpc('rpc_confirm_multi_direct_income', {
+    p_operation_id: params.operationId,
+    p_items: params.items.map((item) => ({
+      productoId: item.productoId,
+      cantidad: item.cantidad,
+    })),
+    p_observaciones: params.observaciones || '',
+    p_usuario: params.usuario || 'ferreteriacarnevale@gmail.com',
+  });
+  if (error) {
+    if (error.code === '42501') throw new Error('No tenés permiso para registrar ingresos.');
+    if (error.code === '23505') throw new Error('Este código de operación ya fue utilizado con otros datos.');
+    throw new Error(error.message || 'No se pudo confirmar el ingreso directo.');
+  }
+  if (!data?.id || !data?.codigo || !Array.isArray(data?.results)) {
+    throw new Error('La respuesta del servidor no fue válida. Verificá los movimientos antes de reintentar.');
+  }
+  return {
+    id: String(data.id),
+    codigo: String(data.codigo),
+    itemCount: Number(data.itemCount) || data.results.length,
+    totalUnits: Number(data.totalUnits) || 0,
+    results: data.results.map((r: any) => ({
+      productoId: String(r.productoId),
+      productoNombre: String(r.productoNombre || ''),
+      productoCodigo: String(r.productoCodigo || ''),
+      productoMarca: r.productoMarca ? String(r.productoMarca) : undefined,
+      cantidad: Number(r.cantidad) || 0,
+      stockAnterior: Number(r.stockAnterior) || 0,
+      stockPosterior: Number(r.stockPosterior) || 0,
+      movimientoId: String(r.movimientoId || ''),
+    })),
+    idempotent: data.idempotent === true,
+  };
 }
 
 export async function reconcileSupabaseCountItem(params: {

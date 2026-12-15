@@ -1,9 +1,8 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-export type DataBackend = 'firebase' | 'supabase';
+export type DataBackend = 'supabase';
 
-export const DATA_BACKEND: DataBackend =
-  import.meta.env.VITE_DATA_BACKEND === 'supabase' ? 'supabase' : 'firebase';
+export const DATA_BACKEND: DataBackend = 'supabase';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';

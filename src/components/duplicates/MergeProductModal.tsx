@@ -4,7 +4,7 @@ import { Button } from '@/components/common/Button';
 import { Input } from '@/components/common/Input';
 import { Producto } from '@/types/product';
 import { useToast } from '@/context/ToastContext';
-import { generateOperationId } from '@/services/inventoryTransactionService';
+import { generateOperationId } from '@/services/operationId';
 import { ArrowLeftRight, AlertTriangle, GitMerge } from 'lucide-react';
 
 interface MergeProductModalProps {

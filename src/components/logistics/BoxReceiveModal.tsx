@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Modal } from '@/components/common/Modal';
 import { Button } from '@/components/common/Button';
 import { CajaLogistica } from '@/types/logistics';
-import { generateOperationId } from '@/services/inventoryTransactionService';
+import { generateOperationId } from '@/services/operationId';
 import { useToast } from '@/context/ToastContext';
 import { PackageCheck, CheckSquare, Square, Edit3 } from 'lucide-react';
 

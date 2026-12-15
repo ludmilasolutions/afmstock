@@ -6,7 +6,7 @@ import { Producto } from '@/types/product';
 import { RetiroItem, MAX_ITEMS_PER_BOX } from '@/types/logistics';
 import { LogisticsProductPicker } from './LogisticsProductPicker';
 import { formatBrandLabel } from '@/utils/brand';
-import { generateOperationId } from '@/services/inventoryTransactionService';
+import { generateOperationId } from '@/services/operationId';
 import { useToast } from '@/context/ToastContext';
 import { Trash2, ShoppingCart, Plus, Minus, AlertTriangle } from 'lucide-react';
 

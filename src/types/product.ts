@@ -53,3 +53,17 @@ export interface StockStatus {
   colorClass: string;
   badgeClass: string;
 }
+
+export interface MergeProductsParams {
+  primaryId: string;
+  secondaryId: string;
+  finalStock: number;
+  finalName: string;
+  finalCodigo?: string;
+  finalMarca?: string;
+  finalCategoria?: string;
+  finalUbicacion?: string;
+  motivo: string;
+  operationId?: string;
+  userEmail: string;
+}

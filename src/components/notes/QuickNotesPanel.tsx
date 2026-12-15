@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Borrador } from '@/types/draft';
 import { Producto } from '@/types/product';
 import { SearchEngine } from '@/search/searchEngine';
-import { generateOperationId } from '@/services/inventoryTransactionService';
+import { generateOperationId } from '@/services/operationId';
 import { formatTimeAgo } from '@/utils/formatters';
 import { Button } from '@/components/common/Button';
 import { Modal } from '@/components/common/Modal';
