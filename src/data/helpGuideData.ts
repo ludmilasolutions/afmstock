@@ -34,7 +34,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
   {
     id: 'guia-rapida-empezar',
     category: 'Primeros pasos',
-    title: 'Guía rápida para empezar (AFM STOCK v4.3.1)',
+    title: 'Guía rápida para empezar (AFM STOCK v4.3.2)',
     summary:
       'Regla fundamental: La mercadería preparada en la ferretería no forma parte del stock del depósito hasta confirmar su recepción física.',
     steps: [

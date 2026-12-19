@@ -1,5 +1,18 @@
 # Changelog — AFM STOCK (Ferretería Carnevale)
 
+## [4.3.2] — 2026-12-19
+
+### Optimización de Experiencia Operativa (sin rediseño general)
+- **Buscador compartido (`LogisticsProductPicker`):** atajos inline `+1`, `+5` y `+10` por resultado, indicador `En lista: N` para productos ya cargados, eliminación del bloque fijo de cantidad cuando no hay producto seleccionado, y ocultamiento del badge de stock distractor durante `Preparar caja`.
+- **Carritos y edición de cantidades (`BoxFormModal`, `MultiWithdrawalModal`, `MultiDirectIncomeModal`):**
+  - Altura útil del carrito de escritorio ampliada de `323 px` (`3,7` filas) a `445 px` (`6,2` filas visibles simultáneamente).
+  - Edición libre del campo numérico del carrito (permite borrar completamente el valor para escribir otro número) con validación inline clara.
+  - En `Retirar mercadería`: error inline inmediato si se supera el stock disponible (también ante cambios concurrentes en vivo), sin ignorar silenciosamente el valor ingresado, y **nueva pantalla post-confirmación** con código de retiro, detalle de stock y accesos `Registrar otro retiro`, `Ver movimientos` y `Finalizar`.
+  - Observaciones colapsables (`+ Agregar observación`) para no interrumpir el recorrido principal.
+- **Experiencia móvil (`320`–`412 px`):** pie fijo reducido de `187 px` a `55–61 px` (`-67%` a `-71%`), aumentando el espacio útil con teclado abierto en `+35%` a `+61%`, y conmutador compacto `Buscar productos | En lista` dentro del modal.
+- **Notificaciones (`ToastContext`):** deduplicación de toasts idénticos, límite máximo de 2 simultáneos y eliminación de notificaciones redundantes al sumar unidades cotidianas.
+- **PWA:** Service Worker actualizado a `afmstock-shell-v35`. Sin cambios de backend ni migraciones SQL.
+
 ## [4.0.0] — En preparación (`feature/supabase-migration-v4`)
 
 ### Arquitectura Supabase (PostgreSQL + Auth + RLS + RPCs ACID + Realtime + Storage)

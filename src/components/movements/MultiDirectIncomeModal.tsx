@@ -19,6 +19,8 @@ import {
   ArrowRight,
   History,
   RotateCcw,
+  MessageSquarePlus,
+  ChevronUp,
 } from 'lucide-react';
 
 export interface MultiDirectIncomeCartItem {
@@ -53,10 +55,13 @@ export const MultiDirectIncomeModal: React.FC<MultiDirectIncomeModalProps> = ({
   const [selectedProd, setSelectedProd] = useState<Producto | null>(null);
   const [qtyStr, setQtyStr] = useState('');
   const [cart, setCart] = useState<MultiDirectIncomeCartItem[]>([]);
+  const [qtyDrafts, setQtyDrafts] = useState<Record<string, string>>({});
   const [observaciones, setObservaciones] = useState('');
+  const [showNotes, setShowNotes] = useState(false);
   const [loading, setLoading] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [completedResult, setCompletedResult] = useState<MultiDirectIncomeResponse | null>(null);
+  const [mobileTab, setMobileTab] = useState<'search' | 'cart'>('search');
   const [operationId, setOperationId] = useState(() => generateOperationId('inc'));
   const submittingRef = useRef(false);
 
@@ -65,9 +70,12 @@ export const MultiDirectIncomeModal: React.FC<MultiDirectIncomeModalProps> = ({
     setSelectedProd(null);
     setQtyStr('');
     setCart([]);
+    setQtyDrafts({});
     setObservaciones('');
+    setShowNotes(false);
     setConfirmDiscard(false);
     setCompletedResult(null);
+    setMobileTab('search');
     setOperationId(generateOperationId('inc'));
     submittingRef.current = false;
   };
@@ -79,6 +87,28 @@ export const MultiDirectIncomeModal: React.FC<MultiDirectIncomeModalProps> = ({
   }, [isOpen]);
 
   const prodMap = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+  const cartQuantities = useMemo(
+    () => Object.fromEntries(cart.map((c) => [c.productoId, c.cantidad])),
+    [cart]
+  );
+
+  const itemErrors = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const item of cart) {
+      const raw = qtyDrafts[item.productoId] ?? String(item.cantidad);
+      if (raw.trim() === '') {
+        map[item.productoId] = 'Ingresá una cantidad mayor a 0.';
+        continue;
+      }
+      const parsed = Number(raw);
+      if (!Number.isInteger(parsed) || parsed <= 0) {
+        map[item.productoId] = 'La cantidad debe ser un número entero mayor a 0.';
+      }
+    }
+    return map;
+  }, [cart, qtyDrafts]);
+
+  const hasInvalidItems = Object.keys(itemErrors).length > 0;
 
   const addProductWithQty = (prod: Producto, qty: number) => {
     if (prod.archivado || prod.unificadoEnId) {
@@ -90,7 +120,7 @@ export const MultiDirectIncomeModal: React.FC<MultiDirectIncomeModalProps> = ({
 
     if (existing) {
       setCart(cart.map((c) => (c.productoId === prod.id ? { ...c, cantidad: totalRequested } : c)));
-      showToast(`Sumaste +${qty} a "${prod.nombre}" (total +${totalRequested} u.)`, 'info');
+      setQtyDrafts((prev) => ({ ...prev, [prod.id]: String(totalRequested) }));
     } else {
       if (cart.length >= MAX_ITEMS_PER_BOX) {
         showToast(`Máximo ${MAX_ITEMS_PER_BOX} productos por ingreso directo`, 'warning');
@@ -106,9 +136,10 @@ export const MultiDirectIncomeModal: React.FC<MultiDirectIncomeModalProps> = ({
           cantidad: qty,
         },
       ]);
+      setQtyDrafts((prev) => ({ ...prev, [prod.id]: String(qty) }));
     }
-    setSearch('');
     setSelectedProd(null);
+    setSearch('');
     setQtyStr('');
     setConfirmDiscard(false);
   };
@@ -124,6 +155,30 @@ export const MultiDirectIncomeModal: React.FC<MultiDirectIncomeModalProps> = ({
       return;
     }
     addProductWithQty(selectedProd, qty);
+    setSearch('');
+  };
+
+  const setItemQuantity = (productoId: string, nextQty: number) => {
+    setCart((prev) => prev.map((x) => (x.productoId === productoId ? { ...x, cantidad: nextQty } : x)));
+    setQtyDrafts((prev) => ({ ...prev, [productoId]: String(nextQty) }));
+  };
+
+  const handleDraftChange = (item: MultiDirectIncomeCartItem, raw: string) => {
+    if (!/^\d*$/.test(raw)) return;
+    setQtyDrafts((prev) => ({ ...prev, [item.productoId]: raw }));
+    const parsed = parseInt(raw, 10);
+    if (raw.trim() !== '' && !Number.isNaN(parsed) && parsed >= 1) {
+      setCart((prev) => prev.map((x) => (x.productoId === item.productoId ? { ...x, cantidad: parsed } : x)));
+    }
+  };
+
+  const removeItem = (productoId: string) => {
+    setCart((prev) => prev.filter((x) => x.productoId !== productoId));
+    setQtyDrafts((prev) => {
+      const next = { ...prev };
+      delete next[productoId];
+      return next;
+    });
   };
 
   const handleConfirm = async () => {
@@ -132,9 +187,9 @@ export const MultiDirectIncomeModal: React.FC<MultiDirectIncomeModalProps> = ({
       showToast('Agregá al menos un producto al ingreso', 'warning');
       return;
     }
-    const invalidItem = cart.find((item) => !Number.isInteger(item.cantidad) || item.cantidad <= 0);
-    if (invalidItem) {
-      showToast(`Revisá la cantidad de "${invalidItem.productoNombre}": debe ser mayor a 0.`, 'error');
+    if (hasInvalidItems) {
+      setMobileTab('cart');
+      showToast('Revisá las cantidades marcadas antes de confirmar.', 'error');
       return;
     }
 
@@ -179,7 +234,12 @@ export const MultiDirectIncomeModal: React.FC<MultiDirectIncomeModalProps> = ({
   const totalUnits = cart.reduce((acc, item) => acc + item.cantidad, 0);
 
   return (
-    <Modal isOpen={isOpen} onClose={requestClose} title="Ingreso Directo al Depósito" maxWidth="2xl">
+    <Modal
+      isOpen={isOpen}
+      onClose={requestClose}
+      title={completedResult ? `Ingreso ${completedResult.codigo} confirmado` : 'Ingreso Directo al Depósito'}
+      maxWidth={completedResult ? 'xl' : '2xl'}
+    >
       {completedResult ? (
         <div className="space-y-4">
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 flex items-start gap-3">
@@ -209,7 +269,7 @@ export const MultiDirectIncomeModal: React.FC<MultiDirectIncomeModalProps> = ({
                   key={r.movimientoId || r.productoId}
                   className="p-3 flex flex-wrap items-center justify-between gap-2 text-sm"
                 >
-                  <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                  <div className="min-w-0 flex-1 break-words">
                     <p className="font-semibold text-slate-900 leading-snug">{r.productoNombre}</p>
                     <p className="text-xs text-slate-600 mt-0.5">
                       <span className="font-semibold text-indigo-700">
@@ -261,12 +321,12 @@ export const MultiDirectIncomeModal: React.FC<MultiDirectIncomeModalProps> = ({
           </div>
         </div>
       ) : (
-        <div className="flex flex-col gap-4">
-          <div className="flex items-start gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 text-emerald-950 p-3 text-sm">
-            <PackagePlus className="h-5 w-5 shrink-0 mt-0.5 text-emerald-700" aria-hidden="true" />
+        <div className="flex flex-col gap-3">
+          <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50/90 text-emerald-950 px-3 py-2 text-xs sm:text-sm">
+            <PackagePlus className="h-4 w-4 shrink-0 mt-0.5 text-emerald-700" aria-hidden="true" />
             <div>
-              <p className="font-semibold">Registrá mercadería que ya está físicamente en el depósito.</p>
-              <p className="text-xs text-emerald-900 mt-0.5">
+              <p className="font-semibold leading-snug">Registrá mercadería que ya está físicamente en el depósito.</p>
+              <p className="text-[11px] sm:text-xs text-emerald-900">
                 Esta operación aumenta inmediatamente el stock del depósito.
               </p>
             </div>
@@ -275,12 +335,11 @@ export const MultiDirectIncomeModal: React.FC<MultiDirectIncomeModalProps> = ({
           {confirmDiscard && (
             <div
               role="alert"
-              className="rounded-2xl border border-amber-300 bg-amber-50 p-3 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950"
+              className="rounded-xl border border-amber-300 bg-amber-50 p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950"
             >
               <span className="flex items-center gap-2 font-semibold">
                 <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                Tenés {cart.length} producto{cart.length === 1 ? '' : 's'} cargado{cart.length === 1 ? '' : 's'} en el
-                ingreso. ¿Querés salir sin confirmar?
+                Tenés {cart.length} producto{cart.length === 1 ? '' : 's'} cargado{cart.length === 1 ? '' : 's'}. ¿Salir sin confirmar?
               </span>
               <div className="flex items-center gap-2">
                 <Button type="button" size="sm" variant="outline" onClick={() => setConfirmDiscard(false)}>
@@ -293,31 +352,79 @@ export const MultiDirectIncomeModal: React.FC<MultiDirectIncomeModalProps> = ({
             </div>
           )}
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-            <div className="space-y-3">
+          {/* Conmutador móvil compacto */}
+          <div className="grid grid-cols-2 gap-1.5 lg:hidden bg-slate-100 p-1 rounded-xl">
+            <button
+              type="button"
+              onClick={() => setMobileTab('search')}
+              className={`py-2 px-3 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                mobileTab === 'search' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-600'
+              }`}
+            >
+              Buscar productos
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileTab('cart')}
+              className={`py-2 px-3 rounded-lg text-xs font-bold transition-colors cursor-pointer tabular-nums ${
+                mobileTab === 'cart' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-600'
+              }`}
+            >
+              A ingresar ({cart.length} · +{totalUnits} u.)
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-[1.05fr_1fr] gap-3.5 items-start">
+            <div className={`space-y-2.5 ${mobileTab === 'cart' ? 'hidden lg:block' : ''}`}>
               <LogisticsProductPicker
                 products={products}
                 search={search}
                 selected={selectedProd}
                 quantity={qtyStr}
                 mode="income"
+                cartQuantities={cartQuantities}
                 onSearch={setSearch}
                 onSelect={setSelectedProd}
                 onQuantity={setQtyStr}
                 onAdd={handleAdd}
-                onQuickAddOne={(p) => addProductWithQty(p, 1)}
+                onQuickAdd={addProductWithQty}
               />
 
-              <Input
-                label="Origen / Observación (Opcional)"
-                value={observaciones}
-                onChange={(e) => setObservaciones(e.target.value)}
-                placeholder="Ej: Compra proveedor Candela, remito 0045..."
-              />
+              <div className="pt-0.5">
+                {!showNotes ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowNotes(true)}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-emerald-700 py-1 px-2 rounded-lg hover:bg-emerald-50/70 transition-colors cursor-pointer"
+                  >
+                    <MessageSquarePlus className="w-3.5 h-3.5" />
+                    + Agregar origen / observación
+                  </button>
+                ) : (
+                  <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-slate-700">Origen / Observación</span>
+                      <button
+                        type="button"
+                        onClick={() => setShowNotes(false)}
+                        className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800 cursor-pointer"
+                      >
+                        Ocultar <ChevronUp className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <Input
+                      aria-label="Origen / Observación (Opcional)"
+                      value={observaciones}
+                      onChange={(e) => setObservaciones(e.target.value)}
+                      placeholder="Ej: Compra proveedor Candela, remito 0045..."
+                    />
+                  </div>
+                )}
+              </div>
             </div>
 
-            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-              <div className="bg-slate-50 px-3.5 py-2.5 text-xs font-bold text-slate-700 flex flex-wrap gap-1.5 justify-between border-b border-slate-100">
+            <div className={`overflow-hidden rounded-2xl border border-slate-200 bg-white ${mobileTab === 'search' ? 'hidden lg:block' : ''}`}>
+              <div className="bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 flex flex-wrap gap-1.5 justify-between border-b border-slate-100">
                 <span>
                   Productos a ingresar ({cart.length}/{MAX_ITEMS_PER_BOX})
                 </span>
@@ -325,17 +432,24 @@ export const MultiDirectIncomeModal: React.FC<MultiDirectIncomeModalProps> = ({
               </div>
               {cart.length === 0 ? (
                 <div className="p-6 text-center text-sm text-slate-500">
-                  Buscá un artículo a la izquierda y agregalo con <strong>Enter</strong> o <strong>+1</strong>.
+                  Buscá un artículo y sumalo con <strong>+1</strong>, <strong>+5</strong> o <strong>+10</strong>.
                 </div>
               ) : (
-                <div className="divide-y divide-slate-100 lg:max-h-[42dvh] lg:overflow-y-auto">
+                <div className="divide-y divide-slate-100 max-h-[52dvh] lg:max-h-[58dvh] overflow-y-auto">
                   {cart.map((item) => {
                     const live = prodMap.get(item.productoId);
                     const disp = live?.cantidad ?? 0;
-                    const resultEst = disp + item.cantidad;
+                    const draft = qtyDrafts[item.productoId] ?? String(item.cantidad);
+                    const parsedDraft = parseInt(draft, 10);
+                    const displayQty = !Number.isNaN(parsedDraft) && draft.trim() !== '' ? parsedDraft : 0;
+                    const resultEst = disp + displayQty;
+                    const rowError = itemErrors[item.productoId];
                     return (
-                      <div key={item.productoId} className="p-3 flex flex-col gap-2 text-sm">
-                        <p className="font-semibold text-slate-900 leading-snug break-words">
+                      <div
+                        key={item.productoId}
+                        className={`px-3 py-2 flex flex-col gap-1.5 text-sm ${rowError ? 'bg-rose-50/50' : ''}`}
+                      >
+                        <p className="font-semibold text-slate-900 leading-snug break-words text-[13px]">
                           {item.productoNombre}
                         </p>
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -347,71 +461,56 @@ export const MultiDirectIncomeModal: React.FC<MultiDirectIncomeModalProps> = ({
                               {' · '}
                               <span className="font-mono">{item.productoCodigo || 'Sin código'}</span>
                             </p>
-                            <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
+                            <p className="text-[11px] text-slate-600 mt-0.5 tabular-nums">
                               Disponible: <strong>{disp}</strong> → Estimado:{' '}
                               <strong className="text-emerald-800">{resultEst}</strong>
                             </p>
                           </div>
-                          <div className="flex items-center gap-1.5 shrink-0">
+                          <div className="flex items-center gap-1 shrink-0">
                             <button
                               type="button"
                               aria-label={`Restar 1 al ingreso de ${item.productoNombre}`}
                               disabled={item.cantidad <= 1}
-                              onClick={() =>
-                                setCart(
-                                  cart.map((x) =>
-                                    x.productoId === item.productoId
-                                      ? { ...x, cantidad: Math.max(1, x.cantidad - 1) }
-                                      : x
-                                  )
-                                )
-                              }
-                              className="grid h-9 w-9 place-items-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+                              onClick={() => setItemQuantity(item.productoId, Math.max(1, item.cantidad - 1))}
+                              className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
                             >
                               <Minus className="w-3.5 h-3.5" />
                             </button>
                             <input
-                              type="number"
+                              type="text"
                               inputMode="numeric"
                               aria-label={`Cantidad a ingresar de ${item.productoNombre}`}
-                              min={1}
-                              value={item.cantidad}
-                              onChange={(e) => {
-                                const parsed = parseInt(e.target.value, 10);
-                                if (!Number.isNaN(parsed) && parsed >= 1) {
-                                  setCart(
-                                    cart.map((x) =>
-                                      x.productoId === item.productoId ? { ...x, cantidad: parsed } : x
-                                    )
-                                  );
-                                }
-                              }}
-                              className="min-h-9 w-16 rounded-xl border border-emerald-200 px-1.5 py-1 text-center font-mono font-bold text-emerald-700"
+                              value={draft}
+                              onChange={(e) => handleDraftChange(item, e.target.value)}
+                              className={`h-8 w-14 rounded-lg border px-1.5 text-center font-mono text-sm font-bold ${
+                                rowError
+                                  ? 'border-rose-400 bg-white text-rose-700'
+                                  : 'border-emerald-200 bg-white text-emerald-700'
+                              }`}
                             />
                             <button
                               type="button"
                               aria-label={`Sumar 1 al ingreso de ${item.productoNombre}`}
-                              onClick={() =>
-                                setCart(
-                                  cart.map((x) =>
-                                    x.productoId === item.productoId ? { ...x, cantidad: x.cantidad + 1 } : x
-                                  )
-                                )
-                              }
-                              className="grid h-9 w-9 place-items-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 cursor-pointer"
+                              onClick={() => setItemQuantity(item.productoId, item.cantidad + 1)}
+                              className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 cursor-pointer"
                             >
                               <Plus className="w-3.5 h-3.5" />
                             </button>
                             <button
                               type="button"
                               aria-label={`Quitar ${item.productoNombre} del ingreso`}
-                              onClick={() => setCart(cart.filter((x) => x.productoId !== item.productoId))}
-                              className="grid h-9 w-9 place-items-center rounded-xl text-rose-600 hover:bg-rose-50 cursor-pointer"
+                              onClick={() => removeItem(item.productoId)}
+                              className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-700 cursor-pointer"
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
                           </div>
                         </div>
+                        {rowError && (
+                          <p role="alert" className="text-[11px] font-semibold text-rose-700">
+                            {rowError}
+                          </p>
+                        )}
                       </div>
                     );
                   })}
@@ -420,30 +519,32 @@ export const MultiDirectIncomeModal: React.FC<MultiDirectIncomeModalProps> = ({
             </div>
           </div>
 
-          <div className="sticky bottom-0 -mx-5 -mb-5 border-t border-slate-200 bg-white/95 backdrop-blur px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <div className="text-xs text-slate-600 tabular-nums">
-              <strong className="text-slate-900">
-                {cart.length} producto{cart.length === 1 ? '' : 's'}
-              </strong>{' '}
-              · <strong className="text-emerald-700">+{totalUnits} unidades</strong>
-            </div>
-            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2">
-              <Button type="button" variant="outline" onClick={requestClose} disabled={loading}>
-                Cancelar
-              </Button>
-              <Button
+          <div className="sticky bottom-0 bg-white pt-2.5 border-t border-slate-200 flex items-center justify-between gap-2">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-2 min-w-0">
+              <span className="text-xs font-bold text-slate-800 tabular-nums truncate">
+                {cart.length} prod. · <span className="text-emerald-700">+{totalUnits} u.</span>
+              </span>
+              <button
                 type="button"
-                variant="primary"
-                className="bg-emerald-600 hover:bg-emerald-700 focus:ring-emerald-500"
-                onClick={handleConfirm}
-                disabled={cart.length === 0 || loading}
-                loading={loading}
+                onClick={requestClose}
+                disabled={loading}
+                className="text-xs text-slate-500 hover:text-slate-800 font-semibold text-left cursor-pointer disabled:opacity-40"
               >
-                {totalUnits > 0
-                  ? `Confirmar ingreso de ${totalUnits} unidad${totalUnits === 1 ? '' : 'es'}`
-                  : 'Confirmar ingreso'}
-              </Button>
+                Cancelar
+              </button>
             </div>
+            <Button
+              type="button"
+              variant="primary"
+              className="bg-emerald-600 hover:bg-emerald-700 focus:ring-emerald-500 shrink-0"
+              onClick={handleConfirm}
+              disabled={cart.length === 0 || hasInvalidItems || loading}
+              loading={loading}
+            >
+              {totalUnits > 0
+                ? `Confirmar ingreso de ${totalUnits} unidad${totalUnits === 1 ? '' : 'es'}`
+                : 'Confirmar ingreso'}
+            </Button>
           </div>
         </div>
       )}

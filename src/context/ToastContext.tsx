@@ -32,10 +32,17 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const showToast = useCallback(
     (message: string, type: ToastType = 'success', duration?: number) => {
       const id = `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
-      setToasts((prev) => [...prev.slice(-3), { id, message, type }]);
+      let reusedExisting = false;
+      setToasts((prev) => {
+        if (prev.some((t) => t.message === message && t.type === type)) {
+          reusedExisting = true;
+          return prev;
+        }
+        return [...prev.slice(-1), { id, message, type }];
+      });
 
       const effectiveDuration = duration !== undefined ? duration : DEFAULT_DURATIONS[type];
-      if (effectiveDuration > 0) {
+      if (!reusedExisting && effectiveDuration > 0) {
         setTimeout(() => {
           removeToast(id);
         }, effectiveDuration);

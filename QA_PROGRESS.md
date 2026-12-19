@@ -279,3 +279,18 @@ Branch: main at f98f3af
   - Consumo Supabase Free (`supabase inspect db`): **PASS** (`14 MB / 500 MB`, `2.8%`, hit rate `1.00`).
   - Concurrencia multi-conexión real: **BLOCKED** (sin Docker/PostgreSQL local instalado; PGlite monoconexión **PASS**).
   - Sesión 30 min autenticada Realtime, Xprinter física y cámara QR física: **NOT TESTED** (guía física en `HARDWARE_CHECKLIST.md`).
+
+---
+
+## Cierre v4.3.2 — Optimización de Experiencia Operativa (2026-12-19)
+
+- **Rama / Integración:** `feature/ux-operativa-v432` → `main`, tag `v4.3.2` (checkpoint previo: `checkpoint/pre-v432-20261219` @ `fafca4e`).
+- **Alcance:** Solo frontend/UX (sin cambios en Supabase, RPC, RLS ni migraciones; Inicio, navegación e identidad visual intactos).
+- **Métricas reales antes → después (Playwright aislado, `D:\stockafm-backups\UX-OPERATIVA-V432\`):**
+  - Carrito escritorio (`1366×768`, 20 ítems): `323 px` (`3,7` filas) → **`445 px` (`6,2` filas visibles, `+67,6%`)**.
+  - Pie fijo móvil (`360/390/412 px`): `187 px` → **`61 / 61 / 55 px` (`-67,4%` a `-70,6%`)**.
+  - Espacio útil móvil con teclado `280 px` (`360×740`): `208 px` → **`334 px` (`+60,6%`)**.
+  - `Retirar mercadería`: nueva pantalla post-confirmación (`Registrar otro retiro`, `Ver movimientos`, `Finalizar`) + validación inline de exceso de stock y cambios concurrentes.
+  - Desbordamiento horizontal (`320/360/390/412 px`): `0` | Errores de consola/página: `0` / `0`.
+- **Validación técnica:** `npm run typecheck` (0 errores), Vitest `26/26` archivos (`97/97` tests), `npm run test:pglite` PASS, `npm run build` OK, PWA `afmstock-shell-v35`.
+- **Nota de respaldo:** Respaldo SHA-256 previo intacto en `D:\stockafm-backups\supabase-afm-stock-2026-12-15T02-11-02-296Z`; nuevo respaldo CLI en esta sesión retornó HTTP 403 por permisos/sesión CLI (`v4.3.2` no ejecuta cambios de BD).

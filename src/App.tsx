@@ -757,6 +757,7 @@ export const App: React.FC = () => {
           refreshMovements().catch(() => {});
           return res;
         }}
+        onViewMovements={() => setActiveSection('movimientos')}
       />
 
       {/* Modo Práctica Seguro 100% aislado */}

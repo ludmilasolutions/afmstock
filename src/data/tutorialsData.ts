@@ -90,7 +90,7 @@ export const INTERACTIVE_TUTORIALS: InteractiveTutorial[] = [
       },
       {
         title: 'Agregá uno o varios productos',
-        body: 'Buscá cada producto (verificando su marca), cargá la cantidad y sumalo a la caja.',
+        body: 'Buscá cada producto (verificando su marca) y sumalo al instante con +1, +5, +10 o tocándolo para escribir una cantidad personalizada.',
       },
       {
         title: 'Confirmá y obtené el código C-XXXXXX',
