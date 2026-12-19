@@ -173,7 +173,7 @@ export const BoxFormModal: React.FC<BoxFormModalProps> = ({
           ? `Editar Caja ${boxToEdit.codigo}`
           : 'Preparar Nueva Caja'
       }
-      maxWidth={createdBox ? 'md' : 'xl'}
+      maxWidth={createdBox ? 'md' : '2xl'}
     >
       {createdBox ? (
         <div className="flex flex-col gap-4">
@@ -314,10 +314,12 @@ export const BoxFormModal: React.FC<BoxFormModalProps> = ({
                   {items.map((it) => {
                     const minAllowed = Math.max(1, it.cantidadRecibida || 0);
                     return (
-                      <div key={it.productoId} className="p-3 flex flex-wrap items-center justify-between gap-2 text-sm">
-                        <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                          <p className="font-semibold text-slate-900 leading-snug">{it.productoNombre}</p>
-                          <p className="text-xs text-slate-600 mt-0.5">
+                      <div key={it.productoId} className="p-3 flex flex-col gap-2 text-sm">
+                        <p className="font-semibold text-slate-900 leading-snug break-words">
+                          {it.productoNombre}
+                        </p>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-xs text-slate-600 min-w-0">
                             <span className="font-semibold text-indigo-700">
                               {it.productoMarca?.trim() ? formatBrandLabel(it.productoMarca) : 'Sin marca'}
                             </span>
@@ -327,69 +329,69 @@ export const BoxFormModal: React.FC<BoxFormModalProps> = ({
                               <span className="text-emerald-700 font-semibold"> · Recibidos: {it.cantidadRecibida}</span>
                             )}
                           </p>
-                        </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
-                            aria-label={`Restar 1 a ${it.productoNombre}`}
-                            disabled={it.cantidadEsperada <= minAllowed}
-                            onClick={() =>
-                              setItems(
-                                items.map((x) =>
-                                  x.productoId === it.productoId
-                                    ? { ...x, cantidadEsperada: Math.max(minAllowed, x.cantidadEsperada - 1) }
-                                    : x
-                                )
-                              )
-                            }
-                            className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
-                          >
-                            <Minus className="w-3.5 h-3.5" />
-                          </button>
-                          <input
-                            type="number"
-                            inputMode="numeric"
-                            aria-label={`Cantidad de ${it.productoNombre}`}
-                            min={minAllowed}
-                            value={it.cantidadEsperada}
-                            onChange={(e) => {
-                              const parsed = parseInt(e.target.value, 10);
-                              if (!isNaN(parsed) && parsed >= minAllowed) {
-                                setItems(
-                                  items.map((x) =>
-                                    x.productoId === it.productoId ? { ...x, cantidadEsperada: parsed } : x
-                                  )
-                                );
-                              }
-                            }}
-                            className="min-h-10 w-16 rounded-xl border border-slate-300 px-1.5 py-1 text-center font-mono font-bold text-slate-900"
-                          />
-                          <button
-                            type="button"
-                            aria-label={`Sumar 1 a ${it.productoNombre}`}
-                            onClick={() =>
-                              setItems(
-                                items.map((x) =>
-                                  x.productoId === it.productoId
-                                    ? { ...x, cantidadEsperada: x.cantidadEsperada + 1 }
-                                    : x
-                                )
-                              )
-                            }
-                            className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 cursor-pointer"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                          </button>
-                          {it.cantidadRecibida === 0 && (
+                          <div className="flex items-center gap-1.5 shrink-0">
                             <button
                               type="button"
-                              onClick={() => setItems(items.filter((x) => x.productoId !== it.productoId))}
-                              aria-label={`Quitar ${it.productoNombre}`}
-                              className="grid h-10 w-10 place-items-center rounded-xl text-slate-500 hover:bg-rose-50 hover:text-rose-700 cursor-pointer"
+                              aria-label={`Restar 1 a ${it.productoNombre}`}
+                              disabled={it.cantidadEsperada <= minAllowed}
+                              onClick={() =>
+                                setItems(
+                                  items.map((x) =>
+                                    x.productoId === it.productoId
+                                      ? { ...x, cantidadEsperada: Math.max(minAllowed, x.cantidadEsperada - 1) }
+                                      : x
+                                  )
+                                )
+                              }
+                              className="grid h-9 w-9 place-items-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
                             >
-                              <Trash2 className="w-4 h-4" />
+                              <Minus className="w-3.5 h-3.5" />
                             </button>
-                          )}
+                            <input
+                              type="number"
+                              inputMode="numeric"
+                              aria-label={`Cantidad de ${it.productoNombre}`}
+                              min={minAllowed}
+                              value={it.cantidadEsperada}
+                              onChange={(e) => {
+                                const parsed = parseInt(e.target.value, 10);
+                                if (!isNaN(parsed) && parsed >= minAllowed) {
+                                  setItems(
+                                    items.map((x) =>
+                                      x.productoId === it.productoId ? { ...x, cantidadEsperada: parsed } : x
+                                    )
+                                  );
+                                }
+                              }}
+                              className="min-h-9 w-16 rounded-xl border border-slate-300 px-1.5 py-1 text-center font-mono font-bold text-slate-900"
+                            />
+                            <button
+                              type="button"
+                              aria-label={`Sumar 1 a ${it.productoNombre}`}
+                              onClick={() =>
+                                setItems(
+                                  items.map((x) =>
+                                    x.productoId === it.productoId
+                                      ? { ...x, cantidadEsperada: x.cantidadEsperada + 1 }
+                                      : x
+                                  )
+                                )
+                              }
+                              className="grid h-9 w-9 place-items-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 cursor-pointer"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                            </button>
+                            {it.cantidadRecibida === 0 && (
+                              <button
+                                type="button"
+                                onClick={() => setItems(items.filter((x) => x.productoId !== it.productoId))}
+                                aria-label={`Quitar ${it.productoNombre}`}
+                                className="grid h-9 w-9 place-items-center rounded-xl text-slate-500 hover:bg-rose-50 hover:text-rose-700 cursor-pointer"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
+                          </div>
                         </div>
                       </div>
                     );

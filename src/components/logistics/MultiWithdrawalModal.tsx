@@ -141,7 +141,7 @@ export const MultiWithdrawalModal: React.FC<MultiWithdrawalModalProps> = ({
   const totalUnits = cart.reduce((acc, item) => acc + item.cantidad, 0);
 
   return (
-    <Modal isOpen={isOpen} onClose={requestClose} title="Retiro Múltiple del Depósito" maxWidth="xl">
+    <Modal isOpen={isOpen} onClose={requestClose} title="Retiro Múltiple del Depósito" maxWidth="2xl">
       <div className="flex flex-col gap-4">
         <div className="flex items-start gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 text-rose-950 p-3 text-sm">
           <ShoppingCart className="h-5 w-5 shrink-0 mt-0.5" aria-hidden="true" />
@@ -206,67 +206,71 @@ export const MultiWithdrawalModal: React.FC<MultiWithdrawalModalProps> = ({
                   const disp = live?.cantidad ?? 0;
                   const resultEst = disp - item.cantidad;
                   return (
-                    <div key={item.productoId} className="p-3 flex flex-wrap items-center justify-between gap-2 text-sm">
-                      <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                        <p className="font-semibold text-slate-900 leading-snug">{item.productoNombre}</p>
-                        <p className="text-xs text-slate-600 mt-0.5">
-                          <span className="font-semibold text-indigo-700">
-                            {item.productoMarca?.trim() ? formatBrandLabel(item.productoMarca) : 'Sin marca'}
-                          </span>
-                          {' · '}
-                          <span className="font-mono">{item.productoCodigo || 'Sin código'}</span>
-                        </p>
-                        <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
-                          Disponible: <strong>{disp}</strong> → Estimado:{' '}
-                          <strong className={resultEst < 0 ? 'text-rose-700' : 'text-slate-800'}>{resultEst}</strong>
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          aria-label={`Restar 1 al retiro de ${item.productoNombre}`}
-                          disabled={item.cantidad <= 1}
-                          onClick={() =>
-                            setCart(cart.map((x) => (x.productoId === item.productoId ? { ...x, cantidad: Math.max(1, x.cantidad - 1) } : x)))
-                          }
-                          className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
-                        >
-                          <Minus className="w-3.5 h-3.5" />
-                        </button>
-                        <input
-                          type="number"
-                          inputMode="numeric"
-                          aria-label={`Cantidad a retirar de ${item.productoNombre}`}
-                          min={1}
-                          max={disp}
-                          value={item.cantidad}
-                          onChange={(e) => {
-                            const parsed = parseInt(e.target.value, 10);
-                            if (!isNaN(parsed) && parsed >= 1 && parsed <= disp) {
-                              setCart(cart.map((x) => (x.productoId === item.productoId ? { ...x, cantidad: parsed } : x)));
+                    <div key={item.productoId} className="p-3 flex flex-col gap-2 text-sm">
+                      <p className="font-semibold text-slate-900 leading-snug break-words">
+                        {item.productoNombre}
+                      </p>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-xs text-slate-600">
+                            <span className="font-semibold text-indigo-700">
+                              {item.productoMarca?.trim() ? formatBrandLabel(item.productoMarca) : 'Sin marca'}
+                            </span>
+                            {' · '}
+                            <span className="font-mono">{item.productoCodigo || 'Sin código'}</span>
+                          </p>
+                          <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
+                            Disponible: <strong>{disp}</strong> → Estimado:{' '}
+                            <strong className={resultEst < 0 ? 'text-rose-700' : 'text-slate-800'}>{resultEst}</strong>
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            aria-label={`Restar 1 al retiro de ${item.productoNombre}`}
+                            disabled={item.cantidad <= 1}
+                            onClick={() =>
+                              setCart(cart.map((x) => (x.productoId === item.productoId ? { ...x, cantidad: Math.max(1, x.cantidad - 1) } : x)))
                             }
-                          }}
-                          className="min-h-10 w-16 rounded-xl border border-rose-200 px-1.5 py-1 text-center font-mono font-bold text-rose-700"
-                        />
-                        <button
-                          type="button"
-                          aria-label={`Sumar 1 al retiro de ${item.productoNombre}`}
-                          disabled={item.cantidad >= disp}
-                          onClick={() =>
-                            setCart(cart.map((x) => (x.productoId === item.productoId ? { ...x, cantidad: Math.min(disp, x.cantidad + 1) } : x)))
-                          }
-                          className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setCart(cart.filter((x) => x.productoId !== item.productoId))}
-                          aria-label={`Quitar ${item.productoNombre}`}
-                          className="grid h-10 w-10 place-items-center rounded-xl text-slate-500 hover:bg-rose-50 hover:text-rose-700 cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                            className="grid h-9 w-9 place-items-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+                          >
+                            <Minus className="w-3.5 h-3.5" />
+                          </button>
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            aria-label={`Cantidad a retirar de ${item.productoNombre}`}
+                            min={1}
+                            max={disp}
+                            value={item.cantidad}
+                            onChange={(e) => {
+                              const parsed = parseInt(e.target.value, 10);
+                              if (!isNaN(parsed) && parsed >= 1 && parsed <= disp) {
+                                setCart(cart.map((x) => (x.productoId === item.productoId ? { ...x, cantidad: parsed } : x)));
+                              }
+                            }}
+                            className="min-h-9 w-16 rounded-xl border border-rose-200 px-1.5 py-1 text-center font-mono font-bold text-rose-700"
+                          />
+                          <button
+                            type="button"
+                            aria-label={`Sumar 1 al retiro de ${item.productoNombre}`}
+                            disabled={item.cantidad >= disp}
+                            onClick={() =>
+                              setCart(cart.map((x) => (x.productoId === item.productoId ? { ...x, cantidad: Math.min(disp, x.cantidad + 1) } : x)))
+                            }
+                            className="grid h-9 w-9 place-items-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setCart(cart.filter((x) => x.productoId !== item.productoId))}
+                            aria-label={`Quitar ${item.productoNombre}`}
+                            className="grid h-9 w-9 place-items-center rounded-xl text-slate-500 hover:bg-rose-50 hover:text-rose-700 cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </div>
                     </div>
                   );

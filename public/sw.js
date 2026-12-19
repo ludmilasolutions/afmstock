@@ -1,5 +1,5 @@
 // AFM STOCK v4.3.1 - Safe Shell Service Worker (Supabase Native)
-const CACHE_NAME = 'afmstock-shell-v33';
+const CACHE_NAME = 'afmstock-shell-v34';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
